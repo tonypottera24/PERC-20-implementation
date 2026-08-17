@@ -1,0 +1,6 @@
+.tools/
+**/target/
+**/*.prof
+solidity/cache/
+solidity/out/
+

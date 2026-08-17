@@ -1,0 +1,7 @@
+[package]
+name = "perc20_tricipher"
+type = "bin"
+authors = ["PERC-20 authors"]
+
+[dependencies]
+

@@ -1,0 +1,6 @@
+[package]
+name = "perc20_encrypted_leq"
+type = "bin"
+authors = ["PERC-20 authors"]
+
+[dependencies]
