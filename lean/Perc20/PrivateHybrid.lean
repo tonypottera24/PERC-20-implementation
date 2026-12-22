@@ -50,6 +50,21 @@ theorem relay_bound (q h : Nat) (real monitored ideal : Rat)
   rw [link] at first
   exact (first.chain (prefix_bound tags h key tagStep)).chain encrypt
 
+/-- Visible notices add one assumed multi-user encryption bound. Private
+    responses are already driven by the ideal ledger at the new switch. -/
+theorem notice_bound (q h : Nat) (real monitored hidden ideal : Rat)
+    (proofs tags : Nat → Rat) (bad notice setup single key enc : Rat)
+    (correct : Gap real monitored bad)
+    (boxes : Gap monitored hidden notice)
+    (family : Gap hidden (proofs 0) setup)
+    (proofStep : ∀ j, j < q → Gap (proofs j) (proofs (j+1)) single)
+    (link : proofs q = tags 0)
+    (tagStep : ∀ i, i < h → Gap (tags i) (tags (i+1)) key)
+    (encrypt : Gap (tags h) ideal enc) :
+    Gap real ideal (bad + notice + setup + q * single + h * key + enc) :=
+  relay_bound q h real hidden ideal proofs tags (bad + notice) setup single key enc
+    (correct.chain boxes) family proofStep link tagStep encrypt
+
 theorem observable_failure {p budget : Rat} (h : Gap 0 p budget) : p ≤ budget := by
   simpa only [Rat.zero_add] using h.2
 

@@ -214,3 +214,50 @@ The model follows the simulation viewpoint of [Canetti](https://eprint.iacr.org/
 The distinction for globally shared parameters follows [Canetti, Dodis, Pass
 and Walfish](https://eprint.iacr.org/2006/432.pdf). The tag comparison uses
 the [random oracle model of Bellare and Rogaway](https://web.cs.ucdavis.edu/~rogaway/papers/ro-abstract.html).
+
+## Visible notices
+
+Proposition 1 provides private notifications. Section 4.5 separately
+considers a visible, fixed-size encrypted vector alongside each issued
+call. The base bound alone does not cover this traffic.
+
+An authenticated directory gives each registered account an independent
+viewing public key. The private keys for C are disclosed alongside their
+ordinary keys. Assume honest issuance, hidden network origins, reliable
+delivery of the complete vector, no observable per-account fetches,
+correct encryption and decryption, and an ordered, authenticated scan of
+successful settlements. Availability and also the association of a vector
+with its call are external to the contract. Anyone can construct a sealed
+box. An opening check authenticates a value against the chain, never the
+identity of its author.
+
+In the monitored real game give private responses from the ideal ledger,
+as in the base proof. With a synchronized prior and the original notice,
+the local update agrees by Receipt.update_iff and correctness of the
+openings. A payer instead uses its winning local record. Account for
+any additional real correctness exceptions in B. The environment cannot
+inspect local processing of alternative ciphertexts, learn private
+openings or submit its own notifications. In the next game replace the
+amount in every unexposed slot by zero. For each slot, challenge the
+encryption of the actual 40-byte message against its counterpart with
+the same public digest and a zero amount. This happens at issuance,
+after the call is fixed. Cache and replay the exact vector. Use a
+multi-user chosen-plaintext bound εN for at most L/2 such slots across
+adaptively requested packets, with the indicated auxiliary information,
+independent viewing keys and fresh encryption randomness. Public metadata
+and passive amounts remain available. A passive slot is zero or the
+already disclosed positive change, even before settlement.
+
+Now the public vector can be computed from the current game's call,
+directory, list and passive disclosures. Recompute its digests from that
+game's call. The remaining switches are those of Proposition 1, with
+the public vector as efficient post-processing. Under these premises the
+joint bound is
+
+    B + εN + ε₀ + q εP(q) + h δ(q) + εE(L).
+
+Hybrid.notice_bound verifies the arithmetic only. We have not proved the
+encryption premise for the library. Active issuers, missing notices,
+or observable targeted fetching are outside this extension. Read the
+[benchmark notes](../benchmarks/receipt/README.md) for the exact wire
+format, implementation boundary and local delivery method.

@@ -12,3 +12,4 @@ import Perc20.PrivateWallet
 import Perc20.PrivateRelay
 import Perc20.PrivateHybrid
 import Perc20.PrivateTag
+import Perc20.PrivateReceipt

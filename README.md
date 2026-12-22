@@ -203,3 +203,18 @@ checks 288 deliveries in one registry. To reuse the complete overlap fixtures:
 
 Omit --reuse to regenerate all six widths. The concrete tag assumption
 and joint proof simulation are open. The local runs check execution.
+
+## Spending an incoming credit
+
+The [recipient experiment](benchmarks/receipt/README.md) uses full-width
+random secrets and fresh coins. An initially empty wallet starts a new
+process after the first receipt. It checks its notification against the
+settled changes and both live ciphertexts, then proves a new payment.
+The contract and the payment circuit are unchanged. See the
+[notification assumptions](docs/relay-simulation.md#visible-notices)
+and the [Lean model](lean/README.md#recipient-openings).
+
+    python3 -m venv .tools/receipt
+    .tools/receipt/bin/python -m pip install -r scripts/requirements-receipt.txt
+    .tools/receipt/bin/python scripts/test_receipt.py
+    .tools/receipt/bin/python scripts/benchmark_receipt.py solidity/out/receipt.csv

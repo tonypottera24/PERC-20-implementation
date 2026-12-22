@@ -130,3 +130,27 @@ the individual game bounds, relay_bound proves their sum for q proof
 switches and h key switches. The observable_failure corollary covers a
 public failure indicator. See the [full argument](../docs/relay-simulation.md)
 for the exact hypotheses, order of switches and remaining assumptions.
+
+## Recipient openings
+
+PrivateReceipt.lean gives a nonpayer its prior numerical opening, the
+decrypted group elements from an authenticated transition and an optional
+amount hint. The local update computes a tentative sum and checks four
+group elements. It needs only forward encoding. The model assumes correct
+decryption and an encoding injective on the unsigned 64-bit range.
+
+* Receipt.update_iff shows that a bounded successor is accepted exactly
+  with the true previous opening, correct hint and correct result. This
+  covers a zero credit for a selected cover account.
+* Receipt.synchronized composes the check across any finite sequence of
+  successful payments by others with all notices delivered. Unselected
+  accounts can skip identity changes by Overlap.outside.
+* Receipt.forward connects a recipient's new witness to Refinement.allow
+  for any positive affordable payment to a distinct account. It requires
+  a reachable ledger, bounded supply and space for a counter increment.
+* Hybrid.notice_bound adds the assumed multi-user notice bound to the
+  existing game calculation. The encryption guarantee is a premise.
+
+These theorems abstract finality, event order, group operations, software,
+authenticated keys, notification delivery and availability of public paths.
+They do not prove cryptographic security or liveness.

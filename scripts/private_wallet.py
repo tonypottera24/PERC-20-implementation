@@ -23,7 +23,7 @@ class ListChange(Refused):
     """A competing packet would disclose a different list."""
 
 
-def decode(data):
+def statement(data):
     """Read canonical settle calldata. Proof validity is checked by the registry."""
     try:
         raw = bytes.fromhex(data.removeprefix("0x"))
@@ -57,6 +57,11 @@ def decode(data):
         raise Refused("invalid selection or payload")
     if len(public) != (3 + 18 * len(ids)) * 32:
         raise Refused("wrong statement width")
+    return ids, public
+
+
+def decode(data):
+    ids, public = statement(data)
     index = (2 + 10 * len(ids)) * 32
     return public[:64], ids, public[index : index + 32]
 
