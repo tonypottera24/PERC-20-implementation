@@ -141,3 +141,8 @@ eager maintenance and viewing by inactive wallets. It reports the first
 payment with and without a background refresh, a spend after receiving
 a credit and a separate 1,024-event run. Recompute the table with
 `python3 scripts/report_deferred.py` from the implementation root.
+
+The [lag experiment](lag/README.md) uses one shared history and five
+independent wallet runs. It separates observing, maintaining certificates,
+replaying the gap and generating the first payment. Its results form the
+second panel of Table 13.

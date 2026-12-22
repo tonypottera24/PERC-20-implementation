@@ -20,3 +20,4 @@ import Perc20.PrivateRecursive
 import Perc20.PrivateIncremental
 import Perc20.PrivateLogSession
 import Perc20.PrivateDeferred
+import Perc20.PrivateLag

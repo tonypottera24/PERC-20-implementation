@@ -256,8 +256,10 @@ roles of the full scan, private proof construction and EVM checks.
 A current displayed balance and a current proving window have different
 costs. [DeferredWallet](../scripts/deferred_log.py) keeps the standard
 window at a finalized height a, a separate cursor at the latest observed
-height h, and a local SHA-256 digest of the six 32-byte event words in
-order, starting with 32 zero bytes at a. The cursor holds balance,
+height h and two local SHA-256 digests. Each pass hashes the six
+32-byte event words in order, starting with 32 zero bytes at the last
+common head. A partial refresh advances a without resetting either
+digest. The cursor holds balance,
 outgoing version and the ordinary log prefix. The observation loop takes
 at most w new records per batch and discards the temporary openings.
 It performs no prefix proving. The wallet still needs to see every event.
@@ -266,7 +268,7 @@ A view is sufficient for a balance display. To issue a packet the wallet
 must advance the proving window through h. It streams the same full events
 from an authenticated, private source, builds any missing certificates
 and checks the resulting cursor, finalized head and local event digest.
-Only then does it install the new window and reset the local digest.
+Only then does it install the fully refreshed window and reset both digests.
 The chain digest omits the notice fields, so the local digest also checks
 that the replayed notices match those observed. It cannot establish that
 the original observations were authentic. A failure leaves the saved
@@ -285,21 +287,22 @@ sealed = wallet.seal(cache_key)
 # After restart the expected head comes from independent trusted state.
 wallet.restore(cache_key, sealed, confirmed_end)
 # Optional background work, serialized with other calls.
-wallet.catch_up(finalized_events_between(wallet.saved, wallet.head))
+wallet.catch_up(finalized_events_between(wallet.saved.height, wallet.head.height))
 wallet.observe(wallet.head, next_events, next_head)
 # Replay only the events since the last completed refresh.
 proof, inputs, witness_ms, prove_ms = wallet.prove(
     recipient, amount, direct_prover,
-    finalized_events_between(wallet.saved, wallet.head),
+    finalized_events_between(wallet.saved.height, wallet.head.height),
 )
 ```
 
-Here finalized_events_between(a, h) yields the authenticated records
-after a through h. Persist the encrypted bytes atomically and keep the
-key separate. Witness and proving times returned by prove concern the
+Here finalized_events_between(a, h) takes integer heights and yields
+the authenticated records after a through h. Persist the encrypted
+bytes atomically and keep the key separate. Witness and proving times returned by prove concern the
 final payment after catch-up. Measure the whole call for readiness.
-The wrapped cache uses the underlying encrypted window plus a fixed
-header and an outer SecretBox envelope binding both heads and the view.
+The wrapped cache uses the underlying encrypted window, a header and
+an outer SecretBox envelope binding both heads and the view. A partial
+refresh adds 32 bytes for the digest through the processed height.
 
 Write K(h) = max(0, floor((h−1)/w)−1), with K(0) = 0. A successful
 refresh builds K(h)−K(a) persistent proofs. Summing across refreshes
@@ -316,6 +319,65 @@ and yields the same authorization and label. The online proof still
 requires simulation of the full outer statement, including correlations
 from repeated use of a checkpoint. See the [Lean model](../lean/Perc20/PrivateDeferred.lean)
 and [measurements](../benchmarks/private-log/deferred/README.md).
+
+## Limiting replay before payment
+
+A wallet that only displays a balance can postpone all proving. A payer
+can instead choose how many persistent proofs may remain unfinished at
+the end of each update. Let w be the stride, a the height processed by
+the proving window, and h the observed height. The certificate itself
+ends earlier, at w K(a). For a finite nonnegative integer L, advance
+the window to t = max(a, h − Lw). Use None to leave it unchanged.
+
+```python
+# Apply incoming finalized events. Run maintenance between observations.
+wallet.observe(wallet.head, new_events, confirmed_head)
+stats = wallet.maintain(2, authenticated_head_at, finalized_events_between)
+cache_bytes = wallet.seal(cache_key)  # persist atomically
+
+# On return, use a trusted observed head and the rest of the same receipts.
+wallet.restore(cache_key, cache_bytes, confirmed_head)
+proof, inputs, witness_ms, prove_ms = wallet.prove(
+    recipient, amount, direct_prover,
+    finalized_events_between(wallet.saved.height, wallet.head.height),
+)
+```
+
+Here authenticated_head_at takes an integer height and returns an
+independently authenticated Head. The callback for maintain takes two
+integer heights and streams complete, authentic receipts in the half-open
+range (a, t]. Use private reads. The caller chooses
+when to schedule maintain. Serialize it with observation and payment.
+It does not start a concurrent worker. A completed call may advance only
+part of the observed range. The cursor for display remains current.
+
+Every intermediate advance checks height and public prefix. Two rolling
+digests let the wallet compare all six event words, including notices,
+across the two passes before any payment. A partial refresh persists its
+running replay digest in the authenticated encrypted cache. At the full
+observed height the wallet checks the balance, version, head and complete
+digest and resets both running digests. A failed update leaves the last
+installed state in place. If a source has supplied inconsistent notices in
+an earlier partial refresh, resume from a trusted state before that refresh
+or reconstruct from genesis with authentic events. The digest comparison
+cannot establish authenticity of the event source.
+
+At the observed height after successful maintenance, the exact number of
+records still to read is min(h−a, Lw). The number of persistent certificates
+still due is min(K(h)−K(a), L). Shifting back a multiple of w reduces
+K by that many blocks, saturating at zero. The result holds even if the
+wallet changes the limit, skips updates or restarts from a consistent
+cache. A lower limit requires completing the new maintenance step first.
+The bound excludes the one or two fresh issuance proofs. It applies to the
+processed head. Events arriving after that head, cache loss, unavailable
+receipts and unfinished updates are outside it.
+
+With trusted reads, the two running digests cost constant space. The
+proving window still keeps at most 2w records. Changing L changes when
+those records are processed. Every policy that completes the same history
+from genesis builds K(h) persistent certificates. This count excludes
+failed attempts. See the [Lean results](../lean/Perc20/PrivateLag.lean)
+and [five-policy experiment](../benchmarks/private-log/lag/README.md).
 
 ## Online simulation for the recursive log
 

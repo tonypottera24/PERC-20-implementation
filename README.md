@@ -14,6 +14,11 @@ A [deferred wallet](scripts/deferred_log.py) can display credits without
 producing prefix proofs. Its next refresh rereads the gap. The
 [return-to-payment study](benchmarks/private-log/deferred/README.md)
 separates idle savings, background work and time to the next payment.
+A [lag limit](docs/private-log.md#limiting-replay-before-payment)
+bounds the remaining reads and checkpoint proofs at a processed head.
+The [matched study](benchmarks/private-log/lag/README.md) measures five
+limits on the same 1,024 events. Run `python3 scripts/report_lag.py`
+to recompute the results from the CSV files.
 Endpoint privacy is conditional on the assumptions in the protocol description.
 
 See the [experiment guide](benchmarks/private-log/README.md) for the

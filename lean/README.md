@@ -254,3 +254,27 @@ the historical tag, proves funding with bounded credit claims and
 excludes later payments or cancellations using the same tag after the
 first settles. The result assumes matching openings, authenticated
 replay and a valid live ledger. It does not bound runtime or model I/O.
+
+[PrivateLag.lean](Perc20/PrivateLag.lean) models partial maintenance of
+the proving window. For positive width w, a wallet whose proving window
+ends at a can track the observed height h with limit L by advancing to
+max(a, h−Lw). The certificate offset and the processed height are different.
+PrivateLog.Lag.range and split_target show that a prefix of the observed
+suffix reaches the chosen target. height_gap gives the remaining read
+count. shift and proof_gap give the corresponding count of certificates.
+advance shows that a partial replay preserves Pending for the suffix
+still to be processed. maintained relates both counts to actual rotations
+of Stream.feed and proves that completing replay gives the displayed
+cursor. Only persistent proofs enter the count. Queued events beyond
+the processed head and waiting time are outside the model.
+
+same_authorization allows different splits and widths under a common
+credit rule. With full openings, guard identifies the test on the
+recovered cursor with the historical ledger guard. erase removes the
+cursor from every attempted request, and same_ledger compares two such
+sequences with the same ordered payments. Both decision lists and
+final ledgers agree even for zero cancellations, earlier references and
+repeated deliveries. The premises include authenticated histories,
+injective labels, consistent saved windows and completed replay.
+They do not establish the timing, privacy or correctness of the concrete
+prover, storage or IO implementation.

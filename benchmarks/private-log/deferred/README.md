@@ -92,6 +92,11 @@ versions. Only the forward row times a new payment in this file.
 
 ## Longer inactivity
 
+For the matched five-policy experiment in the second panel of Table 13
+see [the lag study](../lag/README.md). The following standalone check
+uses its own account keys and a single observation of the entire range.
+
+
 [long.csv](long.csv) uses a separate synthetic history of 1,024 events
 among 1,024 accounts, stride 48. One unit returns to zero after each group of three
 intermediate recipients, advancing through accounts 1 to 768 as in the
