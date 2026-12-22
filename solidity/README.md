@@ -183,12 +183,12 @@ second payment. Each payment increments the payer's encrypted version.
 At the maximum uint64 version this key must stop spending. The contract
 also rejects zero tags, zero digests and noncanonical outputs.
 
-The manuscript considers a relay without member secrets or network
-origins. The relay can schedule, delay, omit and repeat issued packets
+The manuscript allows a relay to see the keys and changes of a static
+set of receive-only accounts, including changes in undelivered packets.
+Other keys, private wallet coins and network origins stay hidden. The relay can schedule, delay, omit and repeat issued packets
 after observing the public transcript. The ideal interface discloses
 packet and reference handles, timing, decisions and equality of tags.
-It excludes corruption and transactions constructed by a malicious
-prover. The conditional argument assumes fresh independent randomness,
+It excludes adaptive key disclosures and active malicious provers. The conditional argument assumes fresh independent randomness,
 adaptive multi-user encryption privacy, joint tag pseudorandomness given
 the public keys and genesis, and multi-theorem proof simulation on the
 modified inputs. Scalar checks alone cannot enforce independence.
@@ -200,3 +200,36 @@ Competing submissions for one version are linkable. Members can open
 their own changes. Network origin, reference choice, timing and external
 account information can narrow the roles. The isolated ledger has no
 deposits, withdrawals, allowances or membership changes.
+
+## Overlapping sets
+
+PERC20Overlap uses the same public proof layout in increasing registry
+order for a selected subset. At start the trusted initializer supplies
+a power-of-two registry size and a verifier per supported width. Each
+append provides ten words per account, two key coordinates followed by
+eight ciphertext words. The contract rejects repeated keys. Seal builds
+the complete tree only after every row is loaded. This fixes enrollment.
+
+The caller supplies an anchor, distinct increasing indices, a SHA-256
+multiproof, the transfer proof and its public inputs. Each leaf hashes
+ten consecutive big-endian words. Interior nodes hash their two child
+digests in order. At each level read one sibling for each unpaired
+selected node from left to right. Pair adjacent selected siblings directly.
+All hashes in the supplied path must be consumed. A single checkpoint
+map records the genesis root under zero and every later root under its
+tag. The tag excludes both subset and width. Settlement adds changes
+to the current selected rows and updates each affected parent once from
+live children. Historical blocks or a local archive are required to
+construct old paths. The archive is outside the implementation.
+
+With preallocation, the contract toggles bit 255 on the four counter
+words for storage. Canonical coordinates have this bit clear. The live
+getter, hashing and group arithmetic use the original coordinates.
+The same packets can be replayed with the bit mask set to zero on a
+separate test chain to measure the cost moved to initialization.
+
+Disclosing two alternatives for one outgoing version can reveal the
+payer from the intersection of the public sets. Retrying the same
+packet avoids adding a second set for that version. Even one set can
+reveal information through selection, reference, timing or passive
+members' receipts. The contract does not enforce a set-selection policy.

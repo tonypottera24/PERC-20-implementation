@@ -74,3 +74,18 @@ test and a live version and funds test give identical decisions, final
 projected states and queues for all such trees. The plaintext state and
 queue are internal objects in this comparison. The online simulation of
 cryptographic transcripts in the paper is a separate conditional argument.
+
+## Overlapping selections
+
+PrivateOverlap.lean uses an injective mapping from the local positions in
+each request to immutable registry indices. The width and mapping can change
+between requests. The selected and outside lemmas describe the effect of
+applying the local changes to the live registry. The guard and ideal_guard
+lemmas transport local authorization to the spent-tag rule and the live
+specification. Conflict and survival therefore hold across widths. The
+schedule theorem applies the existing decision-tree result after lifting
+each request. The singleton_intersection lemma identifies the common
+payer when two equal ideal tags have only one shared candidate. This
+leakage fact applies even before settlement. The decode_word identity checks
+the reversible XOR encoding, independently of contract code. The model
+assumes authenticated projections and abstracts from Merkle verification.

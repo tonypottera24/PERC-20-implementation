@@ -68,14 +68,14 @@ def trace(n=4):
     return cases
 
 
-def witness(project, state, payer, payee, amount, coins):
+def sample_fields(project, state, secrets):
     funds, counts, randomness = state
     n = len(funds)
     # Reconstruct public ciphertexts with Noir's group arithmetic.
     source = f"""
 #[test]
 fn export_state() {{
-    let (keys, state) = tests::sample({KEYS[:n]}, {funds}, {counts}, {randomness});
+    let (keys, state) = tests::sample({secrets}, {funds}, {counts}, {randomness});
     for i in 0..{n} {{
         for j in 0..2 {{ println(keys[i][j]); }}
         for j in 0..8 {{ println(state[i][j]); }}
@@ -87,13 +87,22 @@ fn export_state() {{
     fields = [line.strip() for line in result.stdout.splitlines() if re.fullmatch(r"0x[0-9a-fA-F]+|[0-9]+", line.strip())]
     if len(fields) != 10 * n:
         raise ValueError(result.stdout)
+    shutil.copy(PROJECT / "src/main.nr", project / "src/main.nr")
+    return fields
+
+
+def witness(project, state, payer, payee, amount, coins, secrets=None):
+    funds, counts, _ = state
+    n = len(funds)
+    if secrets is None:
+        secrets = KEYS[:n]
+    fields = sample_fields(project, state, secrets)
     keys = [fields[i:i+2] for i in range(0, 10 * n, 10)]
     snapshot = [fields[i+2:i+10] for i in range(0, 10 * n, 10)]
     args = dict(chain=CHAIN, pool=POOL, keys=keys, snapshot=snapshot, payer=payer, payee=payee,
-                secret=[KEYS[payer], 0], balance=funds[payer], version=counts[payer], amount=amount,
+                secret=[secrets[payer], 0], balance=funds[payer], version=counts[payer], amount=amount,
                 coins=[[[r, 0], [s, 0]] for r, s in coins])
     (project / "Prover.toml").write_text("".join(f"{k} = {v}\n" for k, v in args.items()))
-    shutil.copy(PROJECT / "src/main.nr", project / "src/main.nr")
 
 
 def generate(n=4):

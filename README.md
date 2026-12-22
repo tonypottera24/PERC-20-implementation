@@ -5,7 +5,7 @@ These runs do not verify earlier estimates for a Groth16 implementation.
 
 ## Current scope
 
-The artifact contains two circuits for exponential ElGamal ciphertexts on
+The two original circuits use exponential ElGamal ciphertexts on
 Noir's native embedded curve. `encrypted_leq` is the smaller reconstruction
 baseline. `tricipher` is the combined relation and proves in one
 UltraHonk proof that:
@@ -131,6 +131,21 @@ regenerate them. See [settlement and assumptions](solidity/README.md),
 This is a transfer-only research prototype with public test keys and
 deterministic fixtures. It provides no wallet, anonymous network transport,
 fee mechanism, general token bridge or production security assurance.
+
+## Overlapping sets in one registry
+
+Each payment can select a different ordered subset. A single account has
+one encrypted balance and one encrypted outgoing version in the registry.
+The same tag prevents a second debit across sets, even if local positions
+or verifier widths differ. Public sets and equal tags can reveal the payer
+when competing packets share only one possible account.
+
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_overlap.py solidity/out/overlap.csv
+
+The [overlap benchmark](benchmarks/overlap/README.md) tests widths
+4 through 128. It checks all 88 outcomes against reconstructed roots
+and measures the initialization cost of preallocating counter storage.
+See [contract details](solidity/README.md) and [Lean scope](lean/README.md).
 
 ## Comparison with Anonymous Zether
 
