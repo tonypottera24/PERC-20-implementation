@@ -108,3 +108,25 @@ balances and advancement of the payer counter. Mixed traces conserve
 supply and a competing use of the tag cannot succeed after either
 kind of settlement. These proofs abstract from SQLite, consensus,
 the byte encoding of proofs and computational privacy.
+
+## Adaptive relay and conditional bound
+
+PrivateRelay.lean separates a private ledger that checks the live version
+and funds from a public machine with cached packets and used labels.
+An adaptive plan can branch on any public response from a common renderer.
+The from_genesis theorem replays the public transcript from issuance
+metadata, labels and delivery handles. The theorem includes the zero
+amount case. It assumes trusted issuance and abstracts the renderer,
+so it does not verify cryptographic indistinguishability.
+
+PrivateTag.lean proves that splicing an independent tag table at distinct
+hidden frames leaves adaptive observations unchanged until a public query
+hits a frame. The count_bound lemma compares acceptance counts over finite
+coupled samples. The probability of such a query and the applicability of
+the random oracle model to a particular hash are separate questions.
+
+PrivateHybrid.lean works with rational acceptance probabilities. Given
+the individual game bounds, relay_bound proves their sum for q proof
+switches and h key switches. The observable_failure corollary covers a
+public failure indicator. See the [full argument](../docs/relay-simulation.md)
+for the exact hypotheses, order of switches and remaining assumptions.

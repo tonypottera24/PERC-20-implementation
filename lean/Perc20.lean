@@ -9,3 +9,6 @@ import Perc20.PrivateRefinement
 import Perc20.PrivateSchedule
 import Perc20.PrivateOverlap
 import Perc20.PrivateWallet
+import Perc20.PrivateRelay
+import Perc20.PrivateHybrid
+import Perc20.PrivateTag

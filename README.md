@@ -190,3 +190,16 @@ without moving funds. Any earlier packet may win until settlement.
 The [reproduction notes](benchmarks/set-privacy/README.md) document the
 six delivery orders, trust assumptions, recipient restrictions and exact
 scope of the single-guess calculation. This experiment uses a new registry.
+
+## Conditional relay simulation
+
+The [simulation argument](docs/relay-simulation.md) specifies the private
+interface, passive disclosures, one shared verifier family and each term
+in the distinguishing bound. The [six-verifier experiment](benchmarks/relay/README.md)
+checks 288 deliveries in one registry. To reuse the complete overlap fixtures:
+
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_relay.py
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_relay.py solidity/out/relay --reuse
+
+Omit --reuse to regenerate all six widths. The concrete tag assumption
+and joint proof simulation are open. The local runs check execution.
