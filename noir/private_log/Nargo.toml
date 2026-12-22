@@ -1,0 +1,6 @@
+[package]
+name = "perc20_private_log"
+type = "bin"
+authors = [""]
+
+[dependencies]

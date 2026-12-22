@@ -15,3 +15,4 @@ import Perc20.PrivateTag
 import Perc20.PrivateReceipt
 import Perc20.PrivateSession
 import Perc20.PrivateSwitches
+import Perc20.PrivateLog

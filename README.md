@@ -1,5 +1,20 @@
 # PERC-20 reference implementation
 
+## Account transfers without public lists
+
+The [log protocol](docs/private-log.md) appends one proof-bound record
+per transfer. A wallet proves both directory paths privately and scans
+the confirmed log for its own debits and credits. Blinded commitments
+link consecutive proof segments. The transaction discloses its reference
+height and tag equality. Version retries remain linkable. Cost increases
+with history. Endpoint indistinguishability is conditional.
+
+See the [experiment guide](benchmarks/private-log/README.md) for the
+paired runs, fresh proof measurements and the ten-settlement example.
+The list protocols below remain available as separate comparisons.
+
+## Conference implementation
+
 The evaluation uses the included Noir circuits and Barretenberg UltraHonk.
 These runs do not verify earlier estimates for a Groth16 implementation.
 

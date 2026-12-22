@@ -183,3 +183,17 @@ challenge. The proof does not count all ciphertexts on the wire.
 These results assume authenticated history, an honest issuer and
 reliable private updates. A wallet that restricts replacements to the
 same list applies the separate PrivateWallet rule before release.
+
+## Private log
+
+PrivateLog.lean models a confirmed history as a sequence of funded
+transfers and cancellations. With injective tag naming, detects and
+exact_scan recover the debit positions, version and balance. The lower,
+scan_bound and from_prefix theorems connect partial credit openings and
+a fresh historical tag to current funds. concatenate and segmented_bound
+require the same cursor and account across segment boundaries. The
+invariant includes supply conservation. Finally equal_events and
+equal_simulations compare histories that can change both hidden roles
+while matching the public schedule, equality pattern and exposed receipts.
+These are exact statements about abstract records and a common renderer.
+See the [protocol assumptions](../docs/private-log.md).
