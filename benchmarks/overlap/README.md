@@ -65,7 +65,7 @@ The timer covers a fresh Barretenberg prove command with verification
 and I/O, excluding compilation, verification key derivation, Nargo witness
 generation and settlement. Take the median of five distinct payment names
 per width. The time is reused when replaying the same proof. Table 5 has
-a different timing boundary and uses the fixed-group contract.
+a different timing boundary and uses the recursive log.
 
 Each row repeats initialization cost and the largest individual initialization
 call for its deployment. These include start, batches of at most 32 accounts

@@ -21,6 +21,14 @@ The [matched wallet study](benchmarks/private-log/matched-wallets.md)
 compares lists of 4 and 128 with the log on the same ten payments
 among 256 accounts, including both active wallets' updates.
 
+The [online log study](benchmarks/private-log/online.md) compares recursive
+payments with Anonymous Zether after 16 settled transfers. It also checks
+paired histories with checkpoint reuse and measures synchronized wallets.
+The [log session theorem](lean/Perc20/PrivateLogSession.lean) compares
+delivery rules under a common renderer. The cryptographic assumptions of
+the [online simulation](docs/private-log.md#online-simulation-for-the-recursive-log)
+remain separate.
+
 ## Conference implementation
 
 The evaluation uses the included Noir circuits and Barretenberg UltraHonk.

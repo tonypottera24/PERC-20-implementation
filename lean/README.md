@@ -221,3 +221,21 @@ consistent checkpoint, restored_ledger gives exact funds and outgoing
 version for full openings. restored_bound allows missing credits. These
 claims require authenticated ledger inputs and consistent credit choices.
 They do not cover serialization, key management or cryptographic security.
+
+PrivateLogSession.lean checks a log interface in which a successful
+delivery appends the next height regardless of handle order.
+PrivateLog.Online.from_genesis covers finite plans branching on public
+replies and private ledger updates. The two guards give the same replies,
+updates and archive. A public renderer can derive the replies from issue
+and delivery events using a label cache. Unknown handles receive a
+refusal. An issued zero payment discloses its dummy payee and zero if
+the payee is exposed. The theorem assumes an injective naming of
+payer versions and a common renderer. A name models an opaque equality
+class. PrivateLog.Online.session_gap adds the assumed bounds for the
+five experiments. Neither theorem establishes any cryptographic premise.
+
+For any positive stride and any partition into batches up to that
+stride, PrivateLog.Stream.total_rotations counts every promotion of a
+full block to a checkpoint from genesis. The count after h positive
+records is max(0, floor((h−1)/w)−1). At genesis the count is zero.
+It excludes proof generation during payment preparation.

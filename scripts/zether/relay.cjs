@@ -129,6 +129,7 @@ async function state(e, expected) {
 // Fix the parties in opposite-parity positions as required by the upstream
 // prover. Querying balances and encoding calldata are outside the timed path.
 function payment(entries, e, payer, receiver, value, available, ids = keys.map((_, i) => i)) {
+  const readyStart = performance.now();
   assert.equal(ids.length, n);
   assert.equal(new Set(ids).size, n);
   assert(ids.includes(payer) && ids.includes(receiver) && payer !== receiver);
@@ -167,7 +168,30 @@ function payment(entries, e, payer, receiver, value, available, ids = keys.map((
     proof,
     ser(bn.zero),
   );
-  return { data, proof_bytes: dataLength(proof), prepare_ms: mid - start, prove_ms: end - mid };
+  return { data, proof_bytes: dataLength(proof), prepare_ms: mid - start, prove_ms: end - mid,
+    ready_ms: performance.now() - readyStart };
+}
+
+// The log experiment starts the measured pair after the same 16 payments.
+// Advance local time between history payments so credits can be spent.
+async function history() {
+  assert(!scenario && n === 16);
+  const balances = funds.slice();
+  const receipts = [];
+  for (let h = 0; h < 16; h++) {
+    const [a, b] = h % 2 === 0 ? [3, 4] : [4, 3];
+    const p = payment(await state(epoch, balances), epoch, a, b, 1, balances[a]);
+    const tx = await send(zsc.address, p.data, relay);
+    const block = await rpc('eth_getBlockByHash', tx.blockHash, false);
+    assert.equal(Math.floor(Number(block.timestamp) / interval), epoch);
+    balances[a]--;
+    balances[b]++;
+    receipts.push({ height: h + 1, payer: a, recipient: b, gas: Number(tx.gasUsed) });
+    await advance(++epoch);
+  }
+  assert.deepEqual(balances, funds);
+  await state(epoch, funds);
+  return { receipts };
 }
 
 async function trial() {
@@ -190,6 +214,7 @@ async function trial() {
       gas: Number(rec.gasUsed),
       calldata_bytes: dataLength(pkt.data),
       proof_bytes: pkt.proof_bytes,
+      ready_ms: pkt.ready_ms,
     };
   };
   const one = await sendPayment(first);
@@ -224,6 +249,10 @@ async function policy() {
   await setup();
   console.log(JSON.stringify({ ready: true, initGas }));
   for await (const cmd of readline.createInterface({ input: process.stdin })) {
+    if (cmd === 'history') {
+      console.log(JSON.stringify(await history()));
+      continue;
+    }
     assert(cmd === 'trial' || (!scenario && cmd === 'policy'));
     const snap = await rpc('evm_snapshot');
     const out = await (cmd === 'policy' ? policy() : trial());

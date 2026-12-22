@@ -251,60 +251,149 @@ meaning of the saved boundary using a ghost prefix. See the
 [measurement guide](../benchmarks/private-log/incremental.md) for the
 roles of the full scan, private proof construction and EVM checks.
 
-## Conditional endpoint comparison
+## Online simulation for the recursive log
 
-Fix the same enrollment, public inputs external to each call and passive
-viewing keys in both experiments. A relay may schedule, withhold, reorder
-and repeat issued packets. It cannot choose the private randomness,
-force a new key disclosure or modify an issued request. Compare jointly
-feasible histories under a common schedule with the same public reference
-positions, issue and delivery handles, equality pattern of payer versions,
-observable decisions, timing and fee inputs. A passive recipient and the
-amount it can recover must match even on an unsubmitted packet or a zero
-amount. Private feedback to wallets is outside the observer's view.
-Chain data such as proof bytes, gas usage and digests are outputs to
-simulate. They need not be equal between independently sampled runs.
+The security question is whether the relay needs future delivery decisions
+to reproduce a session. The following claim concerns a single log under
+the interface below. This is a restricted use of the real and ideal
+execution framework of [Canetti](https://eprint.iacr.org/2000/067).
+The list contract has its [own interface](relay-simulation.md).
 
-For either experiment charge a correctness budget for malformed outputs,
-invalid enrollment, reserved values, binding failures, repeats of fresh
-randomness and unintended collisions including credit commitments.
-Carry a public failure indicator through every game. The following
-premises include auxiliary data and the full transcript so far.
+### Session and ports
 
-1. Replace the setup and all proof bytes with one adaptive simulation.
-   All statements are still true. Use a total simulator for subsequent
-   modified inputs and retain any verification failure in the transcript.
-2. For segmented settlement replace each public link by a hiding
-   commitment to fixed data, repeating it on both sides of the boundary.
-   For recursive settlement there is no separate public link. Step 1
-   must cover the entire recursive transcript including any backend
-   accumulation data and correlated private witnesses from cache reuse.
-   The two histories use the same verifier policy. Timing from local
-   cache hits is outside the comparison unless it is matched.
-3. Replace the domain-separated tag and debit-mask functions jointly by
-   independent random tables per spending key, given its public enrollment
-   commitment. Repeated tags preserve only the specified equality pattern.
-   Unique fresh C values give independent masks. Sample uniform masked
-   debit words from now on.
-4. For hidden recipients replace both hashes of the fresh shared point
-   by independent uniform strings, assuming multi-user hashed Diffie–Hellman
-   pseudorandomness with all public keys and the disclosed passive keys.
-   Public R is independent of recipient choice. The notice word now masks
-   the amount and the credit commitment has a fresh independent salt.
-5. Apply hiding to the salted credit commitments of hidden recipients.
-   Generate notices to exposed recipients from the agreed identity and
-   value. Rebuild public hashes and receipts as the games proceed.
+Fix the session identifier, chain, contract, authorized verifier family,
+stride, authenticated public directory and public enrollment distribution.
+Honest wallets have the certified openings. Enrollment is trusted.
+Hidden spending and viewing keys are independently sampled and stay
+private. Before the session, the relay may receive the private inputs
+of a fixed set of receive-only accounts. No member of that set issues
+a payment. All issued packets come from honest wallets using independent
+fresh coins. Application requests, refusals and per-wallet updates use
+private channels. The relay can interleave issues and deliveries, keep
+packets indefinitely, schedule a competitor first and repeat a packet.
+Its interface does not permit modifying packets or injecting new calls.
 
-A common renderer can now use one sampled tag per equality class,
-independent masks and fresh commitments. It caches exact packets for
-retries. The two ideal public event streams coincide under consistent
-renaming. By the triangle inequality the uniform-bit guessing advantage
-is at most half the sum of the two hybrids' total bounds, including their
-correctness budgets. This is a conditional statement. No concrete bound
-for these BLAKE2s uses, for the Grumpkin key agreement or for joint
-UltraHonk simulation follows from the compilation or experiments.
-The prototype has no independent cryptographic audit. General UC
-realization, active corruption and network anonymity are outside this result.
+The environment may base its next action on prior outputs and updates.
+It does not get private witnesses, secret wallet state or a record of
+local proving work. Treat timing, fees and other externally chosen
+scheduling inputs as public. Network origins, directory reads and local
+cache accesses must remain private. The ledger provides atomic ordered
+settlement with finality and adequate gas. Assume complete authenticated
+event access, full openings and enough numeric and storage capacity
+throughout the execution. An older request may require rebuilding
+state from the log. No running time or inclusion deadline is promised.
 
-The [experiment guide](../benchmarks/private-log/README.md) separates
-structural checks on real transactions from the assumptions in this argument.
+### Ideal log
+
+Keep a private archive indexed by the number of successful deliveries,
+starting at zero. Each record holds the balance and outgoing version of
+every account. Keep a table indexed by request handles.
+
+1. On an authenticated offer (j,h,s,r,v), check that j is unused, the
+   archive contains h, the two accounts are enrolled and distinct, s is
+   active, the outgoing version can advance and the nonnegative amount
+   is affordable at h. A failure is returned privately without reserving
+   a handle. On success cache the request and version. Assign an opaque
+   equality label on first occurrence of that payer and version. Reveal
+   j, h and this label. Reveal the payee and amount exactly when the
+   payee is exposed, even if v is zero or the packet never arrives.
+2. The relay can request delivery by handle. An absent handle gives an
+   interface refusal without an EVM transaction. For an issued handle,
+   compare the stored payer version to the live version and check live
+   funds. If accepted, move the amount, advance the payer version even
+   on cancellation and append the successor at the next height.
+   Each wallet may receive its own new balance and version privately.
+   Release the decision and new height on success, or failure with the
+   unchanged height. Retain the cached packet for retries.
+
+There is no public admission list, private witness or future decision
+sequence in the leakage. Handles are application identifiers. The labels
+are consistent equality names, without account information.
+
+### Simulator and conditional claim
+
+For every efficient scheduling relay, the same online simulator works
+for all efficient environments with those ports. The absolute difference
+between their real and ideal output-one probabilities is bounded by
+
+    E_L = B_L + epsilon_Z + epsilon_F + epsilon_D + epsilon_C.
+
+All terms cover the complete adaptive session, auxiliary inputs and
+prior disclosures. The simulator runs the relay internally. It starts
+from the public directory and passive inputs with simulated proof setup.
+Maintain the contract state and all historical public digests locally.
+On issue map the label to a lazy random 248-bit tag and choose a fresh
+uniform debit word. Generate a real ephemeral public point. For an exposed
+recipient use the disclosed opening to compute C and V as usual. For an
+unexposed recipient commit to a fixed valid leaf and amount with fresh
+salt and choose a uniform notice word. Simulate a proof for the assembled
+statement at the supplied reference and cache the complete packet.
+The verifier route is public from the reference and stride. Reproduce
+the receipt, gas, public state and digest by executing that cached call
+on delivery. A retry uses the same bytes. The simulator computes the
+expected decision from its handle cache and used labels.
+
+Monitor malformed or rejected proofs at issue, reserved values,
+unintended tag collisions, repeated credit commitments on fresh issues
+and disagreement with the ideal decision. Carry a visible failure
+outcome through the comparison. Exact retries never count as new issues.
+The monitor is restricted to observable checks after the initial
+correctness step. Private setup, binding or correctness exceptions in
+the original execution are charged to B_L by coupling.
+
+1. Replace private responses by ideal ledger replies. For full openings,
+   every settled debit advances exactly one version. An admitted historical
+   request is affordable at its reference. Until another packet with
+   that payer version settles, only credits can change its funds. Once
+   such a packet settles, that label stays spent. Thus live eligibility
+   agrees with an unused issued label. Induction covers refusals, stale
+   offers, reordered payments, cancellations and retries. Charge B_L for
+   deviations from the required correctness and binding conditions.
+2. Use one adaptive simulation of setup and proofs on true statements
+   at cost epsilon_Z. This premise includes the direct and recursive
+   branches, verifier keys, accumulation data and correlated witnesses
+   from repeated private checkpoint use. Keep the simulator defined
+   on every input in subsequent experiments, including false statements.
+   A simulated verification failure remains observable.
+3. Under joint pseudorandomness given enrollment commitments, replace
+   tags and debit masks by independent random tables per payer and
+   domain at cost epsilon_F. Repeated versions retain their tag. Each
+   fresh credit commitment gives a new debit pad until the monitored
+   repeat event. The masked debit is now uniform.
+4. Given the public directory, passive secrets and ephemeral public
+   point, replace the two shared-point hash outputs for each hidden
+   recipient by independent random strings. Charge epsilon_D for this
+   multi-user hashed Diffie–Hellman premise. The notice is now uniform
+   and the credit commitment salt independent. Leave exposed notices
+   unchanged.
+5. Use adaptive hiding of the salted credit commitment at cost epsilon_C
+   to substitute the fixed leaf and amount for hidden recipients.
+   Recompute public digests and all subsequent simulated statements
+   from the current bytes in every experiment.
+
+The final process is exactly the simulator. Each adjacent gap is for a
+test of the full interaction, including any monitored failure. Summing
+gaps proves the claim and also bounds the probability of the special
+failure output absent from the real interface. No proof of the concrete
+backend premises or numerical security estimate follows from these
+experiments.
+
+For two legal histories with the same public setup and scheduling
+inputs, handles, heights, equality pattern and exposed notices, couple
+the ideal executions using the same renderer coins. The cache determines
+all decisions. With a uniform challenge bit, the relay's guessing
+advantage is bounded by half the sum of the two gaps to this common
+view, at most E_L when each has that bound. This corollary fixes the
+same public inputs at each step. It does not condition on identical
+random gas usage or proof bytes. A private response can change a later
+application action and thus change what becomes public.
+
+For independent sessions with separate keys, setup and domains, replace
+the sessions one at a time within the environment, summing the session
+bounds. No claim covers shared global setup without a joint simulation
+premise, arbitrary issuers, adaptive corruption, or general UC security.
+
+The [Lean session model](../lean/Perc20/PrivateLogSession.lean) checks
+the decision and response equalities for a common abstract renderer and
+the addition of assumed gaps. The [recursive measurements](../benchmarks/private-log/online.md)
+test structural projections separately from the proof assumptions.

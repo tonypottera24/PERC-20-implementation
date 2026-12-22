@@ -127,6 +127,53 @@ theorem prefix_position (h : Consistent b name i claim w xs s) :
     · rw [Nat.succ_mul]; omega
     · rw [Nat.succ_mul,Nat.succ_mul]; omega
 
+/-- Natural subtraction truncates at zero. Count checkpoint constructions,
+    excluding temporary proofs used when issuing a payment. -/
+def certifications (height width : Nat) := (height - 1) / width - 1
+
+theorem exact_offset (h : Consistent b name i claim w xs s) :
+    s.offset = certifications xs.length w * w := by
+  obtain ⟨k, off, _, lo, hi⟩ := prefix_position h
+  have pos := h.1
+  unfold certifications
+  rcases lo with rfl | lo
+  · have small : (xs.length - 1) / w < 2 :=
+      (Nat.div_lt_iff_lt_mul h.1).mpr (by simp only [Nat.zero_add] at hi; omega)
+    rw [show (xs.length - 1) / w - 1 = 0 by omega, off]
+  · have blocks : (xs.length - 1) / w = k + 1 :=
+      Nat.div_eq_of_lt_le (by omega) (by change xs.length - 1 < (k+2)*w; omega)
+    rw [blocks, Nat.add_sub_cancel, off]
+
+/-- Number of times the streaming algorithm rotates the retained window. -/
+def rotations (w r : Nat) : List (List (Payment n)) → Nat
+  | [] => 0
+  | batch :: rest =>
+    if w+w < r + batch.length then 1 + rotations w (r - w + batch.length) rest
+    else rotations w (r + batch.length) rest
+
+theorem rotation_offset (h : Consistent b name i claim w xs s)
+    (batches : List (List (Payment n))) (sizes : ∀ l ∈ batches, l.length ≤ w) :
+    (batches.foldl (feed name i claim w) s).offset =
+      s.offset + rotations w s.recent.length batches * w := by
+  induction batches generalizing xs s with
+  | nil => simp [rotations]
+  | cons y ys ih =>
+    rw [List.foldl_cons, ih (feed_preserves h (sizes y (by simp)))
+      (fun l mem => sizes l (by simp [mem]))]
+    by_cases cut : w+w < s.recent.length + y.length
+    · simp [feed,rotations,cut,Nat.add_mul,Nat.add_assoc]
+    · simp [feed,rotations,cut]
+
+theorem total_rotations (b : Member n → Nat) (name : Label n) (i : Member n)
+    (claim : Payment n → Nat) (pos : 0 < w)
+    (batches : List (List (Payment n))) (sizes : ∀ l ∈ batches, l.length ≤ w) :
+    rotations w 0 batches = certifications batches.flatten.length w := by
+  have init := genesis (b := b) (i := i) (name := name) (claim := claim) pos
+  have eq := exact_offset (synchronized init batches sizes)
+  rw [rotation_offset init batches sizes] at eq
+  apply Nat.eq_of_mul_eq_mul_right pos
+  simpa [start] using eq
+
 theorem restored_ledger {ledger : Ledger n}
     (h : Consistent b name i (incoming i) w xs s)
     (unique : Function.Injective name) (hist : History b xs ledger) :

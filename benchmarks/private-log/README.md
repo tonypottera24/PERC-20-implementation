@@ -125,3 +125,11 @@ The [matched wallet experiment](matched-wallets.md) compares two list
 widths and the recursive log on the same ten payments. It reports receipt
 gas and separate times for payer preparation, local reads and both wallets'
 updates, including the first checkpoint in each wallet.
+
+## Online sessions
+
+The [online study](online.md) covers Table 5 and the recursive
+disclosures in Section 6.7. It uses 16 actual EVM transfers before the
+measured pair, times every enrolled wallet and separates a larger
+viewing-only experiment. The paired.csv experiment above is the
+single-segment control.
