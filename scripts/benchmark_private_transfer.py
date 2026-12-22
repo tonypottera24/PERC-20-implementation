@@ -93,12 +93,12 @@ def replay(node, n):
 
 
 @contextmanager
-def local_node():
+def local_node(gas_limit=60_000_000):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     with subprocess.Popen([ANVIL, "--host", "127.0.0.1", "--port", str(port), "--chain-id", "31337",
-                           "--hardfork", "cancun", "--gas-limit", "60000000", "--silent"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
+                           "--hardfork", "cancun", "--gas-limit", str(gas_limit), "--silent"], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
         try:
             node = Anvil(port)
             for _ in range(60):

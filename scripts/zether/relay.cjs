@@ -15,13 +15,17 @@ const Service = require('./az/packages/anonymous.js/src/utils/service.js');
 const url = process.argv[2];
 const n = Number(process.argv[3]);
 assert.match(url, /^http:\/\/127\.0\.0\.1:\d+$/);
-assert([4, 8, 16].includes(n));
+const scenario = process.argv[4] ? JSON.parse(process.argv[4]) : null;
+assert([4, 8, 16, 32, 64, 128].includes(n));
+const limit = scenario ? 119000000 : 15000000;
+let initGas = 0;
 const interval = 3600;
 const hex = (x) => '0x' + x.toString(16);
 const source = (path) => fs.readFileSync(path, 'utf8');
 const ser = bn.serialize;
-const keys = Array.from({ length: n }, () => utils.createAccount());
-const funds = keys.map((_, i) => (i < 2 ? 100 : 5));
+const keys = Array.from({ length: scenario ? 2 * n : n }, () => utils.createAccount());
+const funds = scenario ? scenario.funds : keys.map((_, i) => (i < 2 ? 100 : 5));
+assert.equal(keys.length, funds.length);
 let owner, relay, zsc, epoch;
 
 function compile() {
@@ -58,7 +62,7 @@ async function rpc(method, ...params) {
 }
 
 async function send(to, data, from = owner) {
-  const hash = await rpc('eth_sendTransaction', { from, to, data, gas: hex(15000000) });
+  const hash = await rpc('eth_sendTransaction', { from, to, data, gas: hex(limit) });
   let receipt;
   for (let i = 0; i < 200; i++) {
     receipt = await rpc('eth_getTransactionReceipt', hash);
@@ -66,7 +70,7 @@ async function send(to, data, from = owner) {
     await new Promise((done) => setTimeout(done, 10));
   }
   assert(receipt, 'missing transaction receipt');
-  assert.equal(Number(receipt.status), 1, 'failed local transaction ' + hash);
+  assert.equal(Number(receipt.status), 1, 'failed local transaction ' + hash + ' gas=' + Number(receipt.gasUsed));
   return receipt;
 }
 
@@ -87,14 +91,16 @@ async function setup() {
   const z = await deploy('ZetherVerifier', ip.address);
   const burn = await deploy('BurnVerifier', ip.address);
   zsc = await deploy('ZSC', cash.address, z.address, burn.address, interval);
-  await cash.transact('mint', owner, 1000);
-  await cash.transact('approve', zsc.address, 1000);
+  const supply = scenario ? funds.reduce((a, b) => a + b) : 1000;
+  await cash.transact('mint', owner, supply);
+  await cash.transact('approve', zsc.address, supply);
   const current = Number((await rpc('eth_getBlockByNumber', 'latest', false)).timestamp);
   epoch = Math.floor(current / interval) + 2;
   await rpc('evm_setNextBlockTimestamp', (epoch - 1) * interval + 1);
   for (const [i, k] of keys.entries()) {
-    await zsc.transact('register', ser(k.y), ...utils.sign(zsc.address, k));
-    await zsc.transact('fund', ser(k.y), funds[i]);
+    const register = await zsc.transact('register', ser(k.y), ...utils.sign(zsc.address, k));
+    const fund = await zsc.transact('fund', ser(k.y), funds[i]);
+    initGas += Number(register.gasUsed) + Number(fund.gasUsed);
   }
   await advance(epoch);
 }
@@ -122,8 +128,11 @@ async function state(e, expected) {
 
 // Fix the parties in opposite-parity positions as required by the upstream
 // prover. Querying balances and encoding calldata are outside the timed path.
-function payment(entries, e, payer, receiver, value, available) {
-  const order = [payer, receiver, ...keys.map((_, i) => i).filter((i) => i !== payer && i !== receiver)];
+function payment(entries, e, payer, receiver, value, available, ids = keys.map((_, i) => i)) {
+  assert.equal(ids.length, n);
+  assert.equal(new Set(ids).size, n);
+  assert(ids.includes(payer) && ids.includes(receiver) && payer !== receiver);
+  const order = [payer, receiver, ...ids.filter((i) => i !== payer && i !== receiver)];
   const y = order.map((i) => keys[i].y);
   const sk = keys[payer].x;
   const start = performance.now();
@@ -163,8 +172,16 @@ function payment(entries, e, payer, receiver, value, available) {
 
 async function trial() {
   const initial = await state(epoch, funds);
-  const first = payment(initial, epoch, 0, 2, 40, 100);
-  const second = payment(initial, epoch, 1, 2, 40, 100);
+  const transfers = scenario ? scenario.transfers : [
+    { payer: 0, payee: 2, amount: 40 }, { payer: 1, payee: 2, amount: 40 },
+  ];
+  const [first, second] = transfers.map(({ ids, payer, payee, amount }) =>
+    payment(initial, epoch, payer, payee, amount, funds[payer], ids));
+  const post = funds.slice();
+  for (const { payer, payee, amount } of transfers) {
+    post[payer] -= amount;
+    post[payee] += amount;
+  }
   const sendPayment = async (pkt) => {
     const rec = await send(zsc.address, pkt.data, relay);
     const block = await rpc('eth_getBlockByHash', rec.blockHash, false);
@@ -178,7 +195,7 @@ async function trial() {
   const one = await sendPayment(first);
   const two = await sendPayment(second);
   await state(epoch, funds);
-  await state(epoch + 1, [60, 60, 85, ...funds.slice(3)]);
+  await state(epoch + 1, post);
   return { prepare_ms: first.prepare_ms, prove_ms: first.prove_ms, first: one, second: two };
 }
 
@@ -205,9 +222,9 @@ async function policy() {
 
 (async () => {
   await setup();
-  console.log(JSON.stringify({ ready: true }));
+  console.log(JSON.stringify({ ready: true, initGas }));
   for await (const cmd of readline.createInterface({ input: process.stdin })) {
-    assert(['policy', 'trial'].includes(cmd));
+    assert(cmd === 'trial' || (!scenario && cmd === 'policy'));
     const snap = await rpc('evm_snapshot');
     const out = await (cmd === 'policy' ? policy() : trial());
     assert(await rpc('evm_revert', snap));
@@ -215,5 +232,6 @@ async function policy() {
   }
 })().catch((e) => {
   console.error(e);
+  process.stdin.destroy();
   process.exitCode = 1;
 });

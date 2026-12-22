@@ -80,3 +80,58 @@ and compilers prevent attributing the difference solely to the authorization
 mechanism. Ethereum mainnet costs, wallet latency and effective anonymity
 are outside the measurement. Proof bytes, epoch number and wall times
 vary between runs. The reference CSV preserves the observations used in print.
+
+## Matched payments across overlapping sets
+
+The additional overlap.csv uses the same pinned dependency and unmodified
+AZ contracts as the fixed-group experiment. Run from the implementation root.
+
+    export PYTHONDONTWRITEBYTECODE=1
+    python3 scripts/benchmark_overlap.py solidity/out/overlap.csv
+    python3 scripts/benchmark_overlap_zether.py solidity/out/matched-overlap.csv
+    python3 scripts/benchmark_overlap_zether.py --summary benchmarks/anonymous-zether/overlap.csv
+
+After generating the overlap fixtures, add --sizes 4 --trials 1 to the
+second command for a smoke test. The full run uses 4, 8, 16, 32, 64
+and 128 selected accounts out of twice as many registered accounts.
+At each width discard one warm-up and keep five trials per system.
+Both packets are proved before either is submitted. Each trial begins at
+the same initial state. P and AZ alternate which runs first. Both use
+fresh proofs. The plain control replays P's exact packets with the
+storage mask disabled, after restoring the chain before initialization.
+
+The driver uses first and pending from ../overlap/README.md. The
+candidate sets intersect at B and C for every width. A pays C 40, then
+B pays F 10. Both systems get identical membership, initial balances,
+amounts, order of delivery and relay. P uses sorted indices and test
+coins. AZ uses fresh keys and coins and orders the two roles first to
+meet the prover's parity requirement. This fixed role order is for
+performance measurement and is excluded from the privacy study.
+P checks each root against separately reconstructed encrypted rows.
+AZ checks that spendable balances stay unchanged for the current epoch
+and that the next epoch reflects both payments. The first transaction
+rolls over all selected AZ accounts. The second rolls over the
+newly selected accounts within the same epoch.
+
+Both systems run on the same local Cancun node with a 120 million
+block gas limit and a 119 million gas limit for each measured transfer.
+This permits cost measurement above a 2^24 per-transaction budget.
+These settings are for local measurement only. The separate overlap
+study runs the preallocated transfers with the smaller transaction limit.
+
+Each of the 90 records reports receipt gas, proof bytes and complete
+call bytes for both transactions, including membership paths for P.
+The first-payment timers have the same boundaries as the fixed-group
+timers. They exclude path assembly and account lookup. Plain reuses
+the same proofs and has no time measurements. The setup column repeats
+one observation per installation. P measures start, append and seal.
+AZ measures register and fund for all accounts and excludes test-token
+creation, minting and approval. P instead trusts the initial balances.
+All costs exclude contract deployment. These initialization scopes serve
+different purposes and are reported separately from per-transfer gas.
+
+To compare the storage encodings, sum setup_gas, first_gas and second_gas
+for each trial, then subtract the plain total from P at the same width
+and trial. For 128 members this difference was +3,004,000 gas in each
+of the five trials. Preallocation shifts work to initialization, even
+though it brings both individual payments under the smaller budget.

@@ -155,3 +155,23 @@ transfer on a local Cancun EVM. It reports receipt gas, serialized proof
 and call sizes, and client times for 4, 8 and 16 members. Its dedicated
 comparison driver fetches a pinned upstream revision and installs its
 locked npm dependencies in a temporary directory.
+
+The same pinned AZ implementation is also compared with the shared
+registry, using two payments with overlapping candidate sets. Generate
+the overlap fixtures first. Both systems use the same initial balances
+and membership. The local comparison allows enough gas to measure calls
+above the 2^24 budget. The records include an additional unmasked
+counter control.
+
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_overlap_zether.py solidity/out/matched-overlap.csv
+
+## Candidate lists and wallet policies
+
+The [set disclosure experiment](benchmarks/set-privacy/README.md)
+checks all 105 alternative list and recipient choices in an eight-account
+example against the EVM. It gives separate exact calculations for
+unchanged retries, changing only the covers, independently choosing
+the recipient and unequal payment activity. All accounts are synthetic.
+
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_set_privacy.py
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_set_privacy.py solidity/out/sets

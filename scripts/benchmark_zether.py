@@ -29,14 +29,16 @@ def setup_js(work):
     run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", cwd=work)
 
 
-def setup_noir(work, n):
+def setup_noir(work, n, inputs=None):
     project = work / f"pool{n}"
     project.mkdir()
     shutil.copy(PROJECT / "Nargo.toml", project)
     shutil.copytree(PROJECT / "src", project / "src")
     (project / "src/size.nr").write_text(f"pub(crate) global N: u32 = {n};\n")
-    for name in ["first", "other_payer"]:
-        witness(project, *trace(n)[name])
+    if inputs is None:
+        inputs = {name: trace(n)[name] for name in ["first", "other_payer"]}
+    for name, args in inputs.items():
+        witness(project, *args)
         (project / "Prover.toml").rename(project / f"{name}.toml")
     run(NARGO, "compile", cwd=project)
     run(
@@ -53,7 +55,7 @@ def setup_noir(work, n):
     return project
 
 
-def timed_proof(project, n, name):
+def timed_raw_proof(project, name):
     # Both intervals include process startup and file I/O. Verification is
     # performed by the deployed verifier after the timer has stopped.
     start = time.perf_counter_ns()
@@ -79,13 +81,18 @@ def timed_proof(project, n, name):
     output = project / "target/bench"
     proof = (output / "proof").read_bytes()
     words = (output / "public_inputs").read_bytes()
+    return proof, words, (mid - start) / 1e6, (end - mid) / 1e6
+
+
+def timed_proof(project, n, name):
+    proof, words, prepare, prove = timed_raw_proof(project, name)
     if words != (folder(n) / name / "public_inputs").read_bytes():
         raise RuntimeError("Public inputs disagree with the verifier fixtures")
     inputs = ",".join("0x" + words[i : i + 32].hex() for i in range(0, len(words), 32))
     data = cast(
         "calldata", "settle(bytes32,bytes,bytes32[])", ZERO, "0x" + proof.hex(), "[" + inputs + "]"
     )
-    return data, len(proof), (mid - start) / 1e6, (end - mid) / 1e6
+    return data, len(proof), prepare, prove
 
 
 def perc_trial(node, project, n):
