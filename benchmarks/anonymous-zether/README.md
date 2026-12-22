@@ -1,6 +1,6 @@
 # Matched Anonymous Zether and PERC-20 transfers
 
-Table 5 uses the [recursive comparison](../private-log/online.md).
+Table 4 uses the [recursive comparison](../private-log/online.md).
 The fixed-group control is in paired.csv. Each row
 summarizes two successful local transactions and the first proof timing.
 There are 11 measured pairs of implementations per size, or 132 measured

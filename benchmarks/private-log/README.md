@@ -63,7 +63,7 @@ inference. See the [conditional argument](../../docs/private-log.md).
 At each directory size and stride, three trials begin at genesis. Account 0
 pays account 1 30, account 1 pays account 2 20, and account 2 pays account 0
 110. The final balances must be 180, 10 and 10. All nine calls per row of
-Table 9 require a single segment. The measurements include every trial.
+Table 6 require a single segment. The measurements include every trial.
 The gates column is the circuit_size reported by bb gates for the EVM
 target. The scan includes wallet preparation and local process startup for
 each record. Witness and proving times include startup and local file I/O.
@@ -128,7 +128,7 @@ updates, including the first checkpoint in each wallet.
 
 ## Online sessions
 
-The [online study](online.md) covers Table 5 and the recursive
+The [online study](online.md) covers Table 4 and the recursive
 disclosures in Section 6.7. It uses 16 actual EVM transfers before the
 measured pair, times every enrolled wallet and separates a larger
 viewing-only experiment. The paired.csv experiment above is the
@@ -145,4 +145,4 @@ a credit and a separate 1,024-event run. Recompute the table with
 The [lag experiment](lag/README.md) uses one shared history and five
 independent wallet runs. It separates observing, maintaining certificates,
 replaying the gap and generating the first payment. Its results form the
-second panel of Table 13.
+second panel of Table 10.

@@ -92,7 +92,7 @@ versions. Only the forward row times a new payment in this file.
 
 ## Longer inactivity
 
-For the matched five-policy experiment in the second panel of Table 13
+For the matched five-policy experiment in the second panel of Table 10
 see [the lag study](../lag/README.md). The following standalone check
 uses its own account keys and a single observation of the entire range.
 

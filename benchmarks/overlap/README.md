@@ -59,12 +59,12 @@ the two storage encodings on every step at width 128.
 
 ## Reading receipts.csv
 
-Table 6 filters on mixed=0 and preallocate=1. First is the first row of
+Table S2 filters on mixed=0 and preallocate=1. First is the first row of
 the interleaved schedule. Peak is the maximum receipt gas for the width.
 The timer covers a fresh Barretenberg prove command with verification
 and I/O, excluding compilation, verification key derivation, Nargo witness
 generation and settlement. Take the median of five distinct payment names
-per width. The time is reused when replaying the same proof. Table 5 has
+per width. The time is reused when replaying the same proof. Table 4 has
 a different timing boundary and uses the recursive log.
 
 Each row repeats initialization cost and the largest individual initialization

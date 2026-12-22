@@ -23,7 +23,7 @@ measurements. Randomized proofs, receipt gas and timings vary.
     .tools/receipt/bin/python scripts/benchmark_population.py solidity/out/online/population.csv
     python3 scripts/report_online.py solidity/out/online
 
-## Table 5
+## Table 4
 
 The [measured pairs](az-log.csv) use two local Cancun Anvil chains with
 chain ID 31337. Each has 16 enrolled accounts. Accounts 0 and 1 hold
@@ -117,6 +117,6 @@ and EVM calls. It does not measure replaying 1,024 events on every wallet.
 For a wallet that maintains its checkpoint from genesis, the exact number
 of prefix constructions after h positive events is max(0, floor((h−1)/w)−1).
 With 1,024 synchronized wallets at h = 1,024 and w = 48 the resulting
-count is 20,480. This is a derived count. Table 11 separately times one
+count is 20,480. This is a derived count. Table 8 separately times one
 wallet reaching that height. See [scale-1024.csv](scale-1024.csv), where
 the cumulative proving column is 147.11 s of 158.65 s total synchronization.

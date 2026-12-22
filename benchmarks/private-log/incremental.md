@@ -23,7 +23,7 @@ over at most 32 operations. A singleton uses its own one-point helper.
 Larger partial batches pad with copies of the last operation. Padding
 does not read additional events.
 
-## Table 11 and scale-*.csv
+## Table 8 and scale-*.csv
 
 Each directory uses independent test keys, a fresh pair of deployed EVM
 verifiers, stride 48 and one local Cancun chain. Supply is one unit.

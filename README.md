@@ -1,5 +1,10 @@
 # PERC-20 reference implementation
 
+See the [reproduction guide](REPRODUCE.md) for the mapping from the
+journal and supplementary tables to the measurements and Lean proofs.
+The public-endpoint adapter restricts allowance withdrawals to the caller.
+The list design and recursive log are separate transfer-only ledgers.
+
 ## Account transfers without public lists
 
 The [log protocol](docs/private-log.md) appends one proof-bound record

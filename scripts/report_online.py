@@ -1,4 +1,4 @@
-"""Recompute Table 5 and the recursive-session checks using only the standard library."""
+"""Recompute Table 4 and the recursive-session checks using only the standard library."""
 
 import argparse
 import csv

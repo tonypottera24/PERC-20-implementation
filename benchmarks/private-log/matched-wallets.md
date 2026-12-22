@@ -1,6 +1,6 @@
 # Matched payment costs
 
-[Table 12 data](matched-wallets.csv) records all 90 measured EVM receipts
+[Table 9 data](matched-wallets.csv) records all 90 measured EVM receipts
 and wallet times. The offline checks require only Python 3.11 or newer.
 Run these commands from the implementation root.
 

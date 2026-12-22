@@ -1,6 +1,6 @@
 # Can an empty account pay after a credit?
 
-The experiment records its measurements in `trials.csv`. The
+Table S3 of the supplement reports measurements from trials.csv. The
 separate same-block schedules in the fixed-group experiment precompute
 both proofs. Here a second payer starts its prover only after the first
 payment has settled. The two transactions occupy consecutive local blocks.
