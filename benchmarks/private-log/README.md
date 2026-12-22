@@ -118,3 +118,10 @@ security estimate or throughput guarantee.
 See the [incremental measurement guide](incremental.md) for the three
 directory sizes, storage and timing definitions, one-event checkpoint
 boundaries and the separate trace with a verified payment at every height.
+
+## Matched list and log payments
+
+The [matched wallet experiment](matched-wallets.md) compares two list
+widths and the recursive log on the same ten payments. It reports receipt
+gas and separate times for payer preparation, local reads and both wallets'
+updates, including the first checkpoint in each wallet.

@@ -17,7 +17,9 @@ paired runs, fresh proof measurements and the two-chain comparison
 of segmented and recursive settlement. The [scale study](benchmarks/private-log/incremental.md)
 records the separate costs of scanning, certifying a prefix, restoring
 an encrypted checkpoint and issuing a payment.
-The list protocols below remain available as separate comparisons.
+The [matched wallet study](benchmarks/private-log/matched-wallets.md)
+compares lists of 4 and 128 with the log on the same ten payments
+among 256 accounts, including both active wallets' updates.
 
 ## Conference implementation
 

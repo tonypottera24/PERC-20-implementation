@@ -132,7 +132,7 @@ def confirm(node, txid, keys):
     return Finalized(previous, root, tx["input"], rows)
 
 
-def issue(project, wallet, secret, rows, ids, receiver, amount, directory, *, cancel=False):
+def _draft(project, wallet, secret, rows, ids, receiver, amount, *, cancel=False):
     """Only the payer's two openings enter a witness. All other rows are public."""
     if not (amount == 0 if cancel else 0 < amount <= wallet.balance) or receiver == wallet.account:
         raise Refused("invalid payment")
@@ -158,6 +158,12 @@ def issue(project, wallet, secret, rows, ids, receiver, amount, directory, *, ca
     data = encode(
         SETTLE, wallet.anchor, numbers(ids), array(frontier(nodes, ids)), (proof, len(proof)), array(public)
     )
+    return data, prepare, prove
+
+
+def issue(project, wallet, secret, rows, ids, receiver, amount, directory, *, cancel=False):
+    """Pin a locally prepared call in the durable outbox before release."""
+    data, prepare, prove = _draft(project, wallet, secret, rows, ids, receiver, amount, cancel=cancel)
     box = Outbox(
         project / "outbox.sqlite", wallet.chain, wallet.registry, wallet.account, lambda _: wallet.tag(secret)
     )
