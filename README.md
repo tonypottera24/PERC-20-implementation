@@ -10,6 +10,10 @@ height and tag equality. Version retries remain linkable. The recursive
 adapter verifies one proof per settlement. A synchronized
 [wallet](scripts/incremental_log.py) decodes only new events. It retains one private prefix proof and at most two strides of
 recent history. Cold synchronization still processes the full log.
+A [deferred wallet](scripts/deferred_log.py) can display credits without
+producing prefix proofs. Its next refresh rereads the gap. The
+[return-to-payment study](benchmarks/private-log/deferred/README.md)
+separates idle savings, background work and time to the next payment.
 Endpoint privacy is conditional on the assumptions in the protocol description.
 
 See the [experiment guide](benchmarks/private-log/README.md) for the

@@ -251,6 +251,72 @@ meaning of the saved boundary using a ghost prefix. See the
 [measurement guide](../benchmarks/private-log/incremental.md) for the
 roles of the full scan, private proof construction and EVM checks.
 
+## Deferred prefix generation
+
+A current displayed balance and a current proving window have different
+costs. [DeferredWallet](../scripts/deferred_log.py) keeps the standard
+window at a finalized height a, a separate cursor at the latest observed
+height h, and a local SHA-256 digest of the six 32-byte event words in
+order, starting with 32 zero bytes at a. The cursor holds balance,
+outgoing version and the ordinary log prefix. The observation loop takes
+at most w new records per batch and discards the temporary openings.
+It performs no prefix proving. The wallet still needs to see every event.
+
+A view is sufficient for a balance display. To issue a packet the wallet
+must advance the proving window through h. It streams the same full events
+from an authenticated, private source, builds any missing certificates
+and checks the resulting cursor, finalized head and local event digest.
+Only then does it install the new window and reset the local digest.
+The chain digest omits the notice fields, so the local digest also checks
+that the replayed notices match those observed. It cannot establish that
+the original observations were authentic. A failure leaves the saved
+window unchanged. After a successful refresh, a failed final proof need
+not discard the refreshed window. Call methods serially on a wallet and
+its proof workspace. A background task can schedule a refresh between
+observations. The pending_blocks property exposes the number of persistent
+proofs still needed. A scheduler can use this to trigger a background
+refresh. Even with a count of zero, replay is required if saved and head
+differ.
+
+```python
+wallet = DeferredWallet(owner, directory, curve, prover, stride)
+wallet.observe(wallet.head, new_finalized_events, confirmed_end)
+sealed = wallet.seal(cache_key)
+# After restart the expected head comes from independent trusted state.
+wallet.restore(cache_key, sealed, confirmed_end)
+# Optional background work, serialized with other calls.
+wallet.catch_up(finalized_events_between(wallet.saved, wallet.head))
+wallet.observe(wallet.head, next_events, next_head)
+# Replay only the events since the last completed refresh.
+proof, inputs, witness_ms, prove_ms = wallet.prove(
+    recipient, amount, direct_prover,
+    finalized_events_between(wallet.saved, wallet.head),
+)
+```
+
+Here finalized_events_between(a, h) yields the authenticated records
+after a through h. Persist the encrypted bytes atomically and keep the
+key separate. Witness and proving times returned by prove concern the
+final payment after catch-up. Measure the whole call for readiness.
+The wrapped cache uses the underlying encrypted window plus a fixed
+header and an outer SecretBox envelope binding both heads and the view.
+
+Write K(h) = max(0, floor((h−1)/w)−1), with K(0) = 0. A successful
+refresh builds K(h)−K(a) persistent proofs. Summing across refreshes
+telescopes. At common final height h, all schedules reaching h have
+built the same K(h) persistent proofs, excluding failed attempts, cache
+loss and fresh proofs used to issue payments. Observation costs O(h−a)
+over the gap and deferral requires O(h−a) additional event reads before
+payment. The wallet retains O(w) private history independently of the
+gap. A missing receipt prevents refresh. Download timing or a visible
+request range can disclose a return to spending. The relay model assumes
+private reads and excludes local preparation time. With those assumptions
+and the same public schedule, a refresh is local, changes no ledger data
+and yields the same authorization and label. The online proof still
+requires simulation of the full outer statement, including correlations
+from repeated use of a checkpoint. See the [Lean model](../lean/Perc20/PrivateDeferred.lean)
+and [measurements](../benchmarks/private-log/deferred/README.md).
+
 ## Online simulation for the recursive log
 
 The security question is whether the relay needs future delivery decisions

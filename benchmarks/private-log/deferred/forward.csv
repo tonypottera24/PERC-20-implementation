@@ -1,0 +1,5 @@
+case,ready_ms,reference,accepted,head,proof_bytes,call_bytes,gas
+pay,0.0,16,1,17,10304,10788,1037422
+same-version,0.0,16,0,17,10304,10788,197368
+retry,0.0,16,0,17,10304,10788,197428
+forward,16666.686,17,1,18,10304,10788,1037290

@@ -239,3 +239,18 @@ stride, PrivateLog.Stream.total_rotations counts every promotion of a
 full block to a checkpoint from genesis. The count after h positive
 records is max(0, floor((h−1)/w)−1). At genesis the count is zero.
 It excludes proof generation during payment preparation.
+
+PrivateDeferred.lean models a frozen proving window at height a and a
+displayed cursor after observing a suffix through h. The suffix is ghost
+data. The wallet reacquires the same authenticated records when it
+refreshes. In PrivateLog.Deferred, freeze and observe preserve Pending.
+displayed equates the observed cursor with full replay and live_view
+relates it to the ledger with complete openings. catch_up permits
+different replay batches up to the stride and reestablishes the window
+invariant, so another observation period can follow. work counts exactly
+K(h)−K(a) new certificates, where K is Stream.certifications. This is
+independent of batch placement. issue relates the refreshed version to
+the historical tag, proves funding with bounded credit claims and
+excludes later payments or cancellations using the same tag after the
+first settles. The result assumes matching openings, authenticated
+replay and a valid live ledger. It does not bound runtime or model I/O.

@@ -133,3 +133,11 @@ disclosures in Section 6.7. It uses 16 actual EVM transfers before the
 measured pair, times every enrolled wallet and separates a larger
 viewing-only experiment. The paired.csv experiment above is the
 single-segment control.
+
+## Deferring prefix proofs
+
+The [deferred wallet study](deferred/README.md) uses the same events for
+eager maintenance and viewing by inactive wallets. It reports the first
+payment with and without a background refresh, a spend after receiving
+a credit and a separate 1,024-event run. Recompute the table with
+`python3 scripts/report_deferred.py` from the implementation root.
