@@ -6,11 +6,14 @@ The [log protocol](docs/private-log.md) appends one proof-bound record
 per transfer. A wallet proves both directory paths privately and scans
 the confirmed log for its own debits and credits. Blinded commitments
 link consecutive proof segments. The transaction discloses its reference
-height and tag equality. Version retries remain linkable. Cost increases
-with history. Endpoint indistinguishability is conditional.
+height and tag equality. Version retries remain linkable. The recursive
+adapter verifies one proof per settlement. The wallet still scans the log
+and cold proving work grows with the reference height. Endpoint privacy
+is conditional on the assumptions in the protocol description.
 
 See the [experiment guide](benchmarks/private-log/README.md) for the
-paired runs, fresh proof measurements and the ten-settlement example.
+paired runs, fresh proof measurements and the two-chain comparison
+of segmented and recursive settlement.
 The list protocols below remain available as separate comparisons.
 
 ## Conference implementation

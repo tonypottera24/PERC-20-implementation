@@ -197,3 +197,13 @@ equal_simulations compare histories that can change both hidden roles
 while matching the public schedule, equality pattern and exposed receipts.
 These are exact statements about abstract records and a common renderer.
 See the [protocol assumptions](../docs/private-log.md).
+
+PrivateRecursive.lean defines the meaning of a prefix certificate after
+verification and binding of the account and openings. certified_prefix
+proves the exact length and cursor by induction on full blocks. resume
+covers a fresh or cached certificate. final_shape places the end in the
+next stride. final_bound and final_funded transfer the debit count,
+balance bound and funding result to the last block, including a pending
+payment with a fresh tag. The model assumes authenticated records and
+consistent abstract claims. It does not verify the recursive backend,
+proof bytes, compiler, hash functions, or cache implementation.

@@ -2,8 +2,9 @@
 
 Alice can issue one packet to Bob and a competing packet to any other
 registered account. Both have the same outgoing tag. The chain receives
-the registry root, reference and segment information, two blinded boundary
-values per segment, six output words and the proofs. It never receives
+the registry root, reference and six output words. The segmented adapter
+also exposes two boundary values per segment. The recursive adapter
+checks one proof and keeps the boundaries inside the prover. It never receives
 a list of accounts selected by the transaction. A single relayer pays
 gas. Settlement appends one record regardless of directory size.
 
@@ -90,7 +91,7 @@ exactly once. Except for reserved values and collisions, even a zero debit
 advances the version. A later credit leaves an existing proof valid. A
 later debit consumes its tag. A receipt for a rejected call has no record.
 
-For a reference height h and stride w the issuer sends max(1,ceil(h/w))
+In the segmented adapter a reference h at stride w needs max(1,ceil(h/w))
 proofs to the same verifier in one transaction. Each public statement is
 
     chain, contract, directory, start, end, prefix[start], prefix[end],
@@ -106,12 +107,66 @@ prefix digests, knowledge soundness for the composed proofs, correct group
 arithmetic, valid enrollment and collision-free tag naming. The Lean proof
 starts after these checks have been abstracted.
 
-The contract does not stop at w payments. Proof generation scans the
-whole selected prefix, with two directory paths per segment. The proof
-count, verifier cost and calldata grow with history. A sufficiently long
-prefix may no longer fit a transaction. This can prevent spending recent
-credits. There is no implemented recursive compression, pruning or public
-state recovery mechanism. Old data must remain available for replay.
+## One proof per settlement
+
+At stride w a long prefix can eventually make a segmented call too large
+for one transaction. The [recursive adapter](../solidity/src/PERC20RecursiveLog.sol)
+has two immutable verifiers and selects one by the certified stride and
+public reference height. Both routes use exactly eleven public words.
+
+    chain, contract, directory, height, digest, tag, credit, masked debit,
+    R.x, R.y, masked notice
+
+For h at most w, insert zero for start, prior, before and after to call
+the original verifier. Otherwise the EVM verifies one final proof. It
+checks the reference digest in storage at h and appends to the live head
+after checking tag freshness. All preceding digests are authenticated
+inside the proof by the same hash chain. Storage still grows by two
+entries per accepted call. The full history must remain available.
+
+The [builder](../scripts/recursive_log.py) uses the payment relation
+above as a private function in three [Noir wrappers](../noir/private_log/recursive).
+Setup compiles them in the following order for one depth and stride.
+It uses the [Noir recursion interface](https://noir-lang.org/docs/libraries/standard_library/recursion)
+with the [pinned backend's proof type](https://github.com/AztecProtocol/aztec-packages/blob/v5.0.0-nightly.20260522/barretenberg/noir/bb_proof_verification/src/lib.nr).
+The first two wrappers use the noir-recursive target. The finalizer uses
+the evm target. For this toolchain the inner proof has 458 field elements.
+The inner statement has 122 words.
+
+    chain, contract, directory, end, digest, outgoing link,
+    step verification key (115 words), step key hash
+
+1. The base starts at genesis. It proves a full block with a nonzero
+   outgoing link. The last 116 words are zero.
+2. A step proves one more full block. It checks its predecessor on the
+   same domain and directory, the exact starting position, prior digest
+   and incoming link. At start w it requires the compiled base key and
+   zero family fields. Above w it requires the step key and hash carried
+   unchanged in the predecessor statement. The full verification key
+   witness must equal the selected key in every field.
+3. The finalizer pins both compiled keys and hashes. It performs the
+   same predecessor check and processes between one and w events. Its
+   outgoing link is zero. Only this wrapper emits the six payment words.
+
+Thus the step can refer to its own key without embedding that key in
+its source. The finalizer fixes it after compilation. Following accepted
+predecessors decreases the height by w at each step until the base.
+For h greater than w this yields k full blocks with k*w < h ≤ (k+1)*w
+and one final block. This reasoning assumes recursive knowledge soundness
+for the depth used, valid setup, binding links and binding history
+digests. Verifying a Noir witness alone does not establish proof validity.
+The harness runs native verification on every new recursive proof and
+checks the outer proof again through Solidity.
+
+A synthetic wallet caches at most two recent checkpoints per domain,
+directory and payer in one prover instance. A checkpoint stores the end
+height and digest, link, blind and proof. A new request matches the
+domain, account, height and digest before resuming. It always reproves
+the full block nearest the finalizer with a fresh link, even on a cache
+hit. A retry reuses the entire packet. Inner proofs and their inputs stay
+local. Cache loss causes a cold rebuild. The wallet still scans all h
+events to obtain local openings. No pruning, durable recovery, proof of
+cache confidentiality or constant-time wallet processing is claimed.
 
 ## Conditional endpoint comparison
 
@@ -136,9 +191,13 @@ premises include auxiliary data and the full transcript so far.
 1. Replace the setup and all proof bytes with one adaptive simulation.
    All statements are still true. Use a total simulator for subsequent
    modified inputs and retain any verification failure in the transcript.
-2. Replace each blinded link by a hiding commitment to fixed data. Reuse
-   the very same value on the two sides of a boundary. No link is reused
-   for different issuances.
+2. For segmented settlement replace each public link by a hiding
+   commitment to fixed data, repeating it on both sides of the boundary.
+   For recursive settlement there is no separate public link. Step 1
+   must cover the entire recursive transcript including any backend
+   accumulation data and correlated private witnesses from cache reuse.
+   The two histories use the same verifier policy. Timing from local
+   cache hits is outside the comparison unless it is matched.
 3. Replace the domain-separated tag and debit-mask functions jointly by
    independent random tables per spending key, given its public enrollment
    commitment. Repeated tags preserve only the specified equality pattern.

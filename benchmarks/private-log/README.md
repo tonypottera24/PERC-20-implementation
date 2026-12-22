@@ -70,3 +70,45 @@ each record. Witness and proving times include startup and local file I/O.
 They exclude directory initialization, wallet scanning, compilation, key
 generation and EVM execution. Receipt gas includes calldata. All values
 are for the local deployment. Random proof bytes, gas and timing vary.
+
+## recursive.csv and recursive-circuits.csv
+
+    python3 scripts/test_recursive_log.py
+    python3 scripts/benchmark_recursive_log.py solidity/out/recursive-results
+
+The second command builds all circuits and deploys real verifiers on two
+temporary Cancun chains with matching domains and the same eight accounts
+at stride four. The local setup copies the adapters to the test address.
+A draft uses the same event data on both chains. Each successful call
+must emit the expected six words and append the identical digest to the
+live head. The harness checks the full record lists after every delivery
+and every wallet's final balance and outgoing version. The Solidity
+deployments and their keys are specific to the experiments.
+
+The first five payments are 0 to 1 for 30, 1 to 2 for 20, 2 to 0 for 10,
+3 to 0 for 10 and 0 to 1 for one. Hold a one-unit payment from 0 to 1 at
+height 5 and prepare a competing cancellation. First deliver 3 to 0 for
+five, then the held payment. Both settle. The cancellation and retry
+fail. Account 0 then pays 1 one unit at each height from 7 through 14.
+Account 1 spends its full 20 to account 7 at height 15. The final balances
+are [85, 0, 110, 85, 0, 100, 100, 120]. The outgoing versions are
+[11, 2, 1, 2, 0, 0, 0, 1].
+
+The cold probe at height 13 is rolled back on both chains. Retain the
+wallet cache and repeat with fresh randomness at the same reference.
+Only the warm call advances the persistent trace at that height. The
+four table rows use short4, credit, next9 and cold. No row is a median.
+The depth-three and depth-four cold calls deliberately bypass the cache.
+The warm call reuses two full blocks and reproves the third and final
+blocks. A hit never reuses the direct predecessor of the outer proof.
+
+The seg and single columns refer to the segmented and one-proof adapters.
+Receipt gas includes calldata. The single proof for short references is
+the very same proof as in the segmented call. The timing columns follow
+profiles.csv. For the new path the prefix and final columns separate inner
+work from the last proof, and native verification is excluded. The scan
+is shared across both trials. A retry reports its original timings.
+Reused counts complete prefix blocks, including those nested in a single
+cached proof. Circuit sizes are the backend's circuit_size by target.
+The measurements cover functional agreement. They give no cryptographic
+security estimate or throughput guarantee.
