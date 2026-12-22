@@ -154,3 +154,32 @@ decryption and an encoding injective on the unsigned 64-bit range.
 These theorems abstract finality, event order, group operations, software,
 authenticated keys, notification delivery and availability of public paths.
 They do not prove cryptographic security or liveness.
+
+## Adaptive wallet sessions
+
+PrivateSession.lean checks the selected accounts, versions, balances,
+reference and cancellation policy at issuance. A successful delivery
+stores the new record at the handle plus one. Record zero is genesis.
+
+* Session.agreement compares spent-tag execution to a direct check of
+  the live payer version. The two engines produce identical replies,
+  including wallet updates, and final archives on finite plans that
+  branch on prior replies.
+* Session.passive_slot and Session.cancellation_slots specify what a
+  known receive-only account sees at issue. Session.active_common
+  locates the payer among unexposed common members.
+* Session.replay and Session.from_genesis connect public events to
+  label replay. Session.same_view requires equal projected histories
+  and a common renderer. This deterministic agreement is separate from
+  the indistinguishability of real and simulated byte strings.
+
+PrivateSwitches.lean counts the unequal plaintext pairs needed by the
+two encryption games. Session.notice_cost and Session.change_cost
+give the per-issue counts. Session.budget sums them over all admitted
+issues. A cancellation changes only the counter. Fixed recipient
+disclosures remove the notice challenge and the recipient account
+challenge. The proof does not count all ciphertexts on the wire.
+
+These results assume authenticated history, an honest issuer and
+reliable private updates. A wallet that restricts replacements to the
+same list applies the separate PrivateWallet rule before release.

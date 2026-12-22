@@ -3,7 +3,7 @@
 A relay that sees a four-account packet and an eight-account packet can
 compare tags, run both verifiers, inspect gas and choose which packet to
 deliver first. A separate simulation for each width would miss that
-comparison. Section 4.4 of the journal manuscript treats the whole registry
+comparison. Section 4.5 of the journal manuscript treats the whole registry
 as one session. This note spells out the interfaces, games and evidence for
 Proposition 1.
 
@@ -16,13 +16,19 @@ information in the environment's view. A setup the environment already
 knows must remain consistent. Assume a certified genesis with bounded
 supply, independent keys and no issuer corruption. Genesis can be sampled
 given public keys, initial balances and independent coins. The initial
-balances are independent of the honest secret keys. A static set C never
-pays. Its members' keys, initial balances and changes are exposed.
+balances are independent of the honest secret keys. Fix C before
+enrollment. These accounts never pay. Their account
+and viewing secrets, initial balances and credits are exposed. Use a
+separate, authenticated viewing key for every wallet. Assume reliable
+broadcast of the whole notice vector alongside every issued call.
+Reads and network origins are private. Timing and fees are public
+scheduling inputs, not functions of unmodeled secret computation.
 
 For each efficient relay A allowed to schedule issued handles, one online
 simulator S runs A internally for every efficient environment respecting
 these interfaces. Fix polynomial bounds q on preparations and deliveries,
-h on unexposed accounts and L on encrypted output challenges. An
+h on unexposed accounts. Count only issued handles against the proof
+budget. Private refusals consume polynomial local work. An
 environment may respond to all previous public outputs and prescribed
 private notifications. It cannot read wallet state, request arbitrary
 decryptions, learn new keys, modify calls, or submit proofs of its own.
@@ -31,10 +37,10 @@ Origins, local timing inside the prover and local randomness are private.
 
 | Action | Private operation | Information available to the simulator |
 |---|---|---|
-| Initialize | Register encrypted balances and zero counters | Public genesis, configuration and the designated passive disclosures |
+| Initialize | Register encrypted balances and zero counters | Public genesis, directory, configuration and the designated passive disclosures |
 | Reject preparation | Check reference, sender, roles, funds, ranges, policy and membership | No issued packet. A private rejection can influence later choices |
-| Issue | Store the witness-backed request at a fresh opaque handle | Handle, sorted indices, reference number, equality label and changes at selected passive accounts |
-| Deliver | Test the recorded version and live funds, then update the ledger on success | Scheduled handle, public outcome and any new record number |
+| Issue | Store the witness-backed request at a fresh opaque natural-number handle j | Handle, sorted indices, reference number, equality label and changes at selected passive accounts |
+| Deliver | Test the recorded version and live funds, then update the ledger on success | Scheduled handle, public outcome and record j+1 on success |
 | Redeliver | Retain the original request after delivery | Same packet bytes. A second use cannot settle |
 
 Use one label for each payer and outgoing version across every width and
@@ -44,8 +50,20 @@ balances are never inputs to the public renderer. The simulator uses a
 single proof simulation state, a label table, immutable handle cache and
 archive of simulated encrypted trees. Passive ciphertexts encrypt the actual
 disclosed changes. Other balance changes and all counter changes encrypt
-zero. Calls execute on the simulated public state to generate receipts and
-gas. The private ideal ledger separately updates actual balances.
+zero. For each selected index seal its passive credit or zero, binding the
+index to this simulated call. Cache and replay the exact call and vector.
+Calls execute on the simulated public state to generate receipts and gas.
+The private ideal ledger separately updates actual balances.
+Record zero is genesis. At issue check the sorted injection of both
+distinct roles, certified reference, supported verifier, authenticated
+ownership, 64-bit bounds and affordability at the reference. Require
+a nonpassive payer with room for a counter increment. Reject duplicate
+handles privately. Rejected deliveries leave the ledger unchanged.
+An unknown handle returns a public refusal without executing calldata.
+A success records the new snapshot at j+1, associated with the winning
+tag on-chain. Each wallet learns its own updated numerical pair after
+finality. Applications can branch on public outputs and private replies.
+The relay sees only the event projection, not wallet replies.
 
 When enabled, cancellation allows the same index checks with amount zero
 and a distinct dummy payee. An accepted cancellation changes only the
@@ -60,7 +78,7 @@ Measure each transition by the absolute difference in probabilities that
 the environment outputs one. All distinguishers inherit the preceding
 public history and static disclosures. The bound in Eq. (8) is
 
-    B + ε₀ + q εP(q) + h δ(q) + εE(L).
+    B + εN(q) + ε₀ + q εP(q) + h δ(q) + εE(3q).
 
 ### Match the real ledger to the ideal rule
 
@@ -85,6 +103,36 @@ real exceptions including duplicate keys, tag collisions, invalid roots,
 binding failures and failures of completeness. It is not an estimated
 number. The exceptional-event cost is charged when entering the monitored
 game, before any cryptographic replacements.
+
+### Visible notices
+
+A [sealed box](https://pynacl.readthedocs.io/en/latest/public/#nacl-public-sealedbox)
+provides no evidence of who authored its contents. Section 4.4 checks
+the value using the authenticated ledger. For a nonpayer, correct opening
+of the change and live row gives agreement by Receipt.update_iff. A
+payer uses its matching local winning call. Require honest issuance,
+reliable association and delivery, in-order finality, and no observable
+per-account fetches or decryption requests. Include real correctness
+exceptions in B. Exposed credits are visible immediately, even before
+the relay decides whether to submit the packet.
+
+In the monitored experiment private replies already come from the
+ideal ledger. Sample all account keys. An adaptive multi-user encryption
+challenger supplies the hidden viewing public keys. Generate passive
+viewing keys locally. After fixing each call, submit only the unexposed
+positive recipient slot, if present, to a left-or-right oracle with
+one common private bit. Its 40-byte alternatives contain the identical
+call-and-index digest followed by the actual credit or zero. All zero
+slots and all passive slots can be sealed directly using fresh coins.
+An exposed recipient or a cancellation needs no challenge. The relay
+never learns which slots the reduction submitted. An exact retry uses
+no new randomness. At most q challenges cost εN(q).
+
+After this switch all notices can be generated from the public
+call and permitted credits. Recompute the digest from the call of
+the current game, including its proof bytes. The environment never
+gets to ask a hidden recipient to open a replacement box. Subsequent
+private replies continue to use just the ideal ledger.
 
 ### Switch the family setup once
 
@@ -163,15 +211,42 @@ only. It is distinct from B in the original execution.
 
 ### Switch the encrypted outputs
 
-For every selected unexposed account, submit the actual balance delta
-and zero as a challenge pair, then the actual version delta and zero.
-Use a multi-user, adaptive chosen-plaintext experiment with one common
-challenge bit and independent fresh nonzero encryption coins. Count two
-challenges per selected unexposed account per issuance. L is a worst-case
-budget over all branches. Passive outputs remain genuine. Randomized
-tags no longer need any encryption secret. Simulated proofs and the
-ideal plaintext ledger allow continued requests after a ciphertext
-replacement. The total distinguishing cost is εE(L).
+Now embed the account-encryption challenger's public keys at all
+unexposed positions. Sample the passive secrets locally and encrypt
+known initial balances and counters. Proofs are already simulated,
+tags use independent tables, and private replies come from the ideal
+ledger. No unexposed secret is needed. For each issued packet submit
+pairs of the true nonzero hidden changes and zero, encoded as group
+elements, to a second adaptive multi-user left-or-right experiment.
+Use one common challenge bit for this game and the required independent
+nonzero coins. Locally encrypt passive changes and all unchanged zeros.
+Use the resulting ciphertexts to update the live archive and therefore
+all subsequent references.
+
+| Case | Notice queries | Account ciphertext queries |
+|---|---:|---:|
+| Hidden positive payee | 1 | 3 |
+| Exposed positive payee | 0 | 2 |
+| Cancellation | 0 | 1 |
+| Delivery or retry alone | 0 | 0 |
+
+A positive payment changes the payer's balance and counter. The payee
+adds one further balance challenge only if unexposed. A cancellation
+changes only the payer's counter. Thus εE(3q) suffices. This counts
+nonidentical challenge pairs. Computation, ciphertext count, slots
+and calldata still depend on width. Never reveal the query indices or
+timing as additional side information to a relay.
+
+One can also account for these two encryption games using single-user
+single-challenge assumptions with the same input distributions and
+auxiliary information. Order hidden keys and then the changed slots of
+each key by issuance. Two consecutive games differ only at the designated
+key's next changed slot. Embed the challenge public key there and encrypt
+all other slots locally, using the two games' common choice for each.
+If the slot is never reached the gap is zero. There are at most q notice
+and 2q account slots per key. With single-challenge gaps a and b this
+gives h q a and 2 h q b respectively, at the cost of simulating the
+remaining participants. No concrete values for these gaps are claimed.
 
 ### Why a modified statement can be handled
 
@@ -192,15 +267,22 @@ about accepting arbitrary false statements chosen outside these games.
 
 | Component | What was checked | What remains a premise |
 |---|---|---|
+| PrivateSession.lean | Both guards agree on private openings, emitted replies and archives, with typed releases and adaptive plans. Equal public event histories replay identically | Same renderer and coins, authenticated applications and reliable private outputs |
+| PrivateSwitches.lean | At most one notification challenge and three account challenges per issue, with the lower cancellation count | The underlying encryption games and hidden challenge positions |
 | PrivateRelay.lean | The live decision and the equality-label cache produce the same public replies for any common deterministic renderer and adaptive finite plan | Fixed renderer coins, authenticated inputs, correct issuance metadata and injective naming |
 | PrivateTag.lean | Adaptive agreement outside a frame query and the counting inequality for coupled finite samples | Independent random tables, correct frame parsing and the probability of a frame query |
 | PrivateHybrid.lean | Addition of rational distinguishing gaps, including both prefix lengths and the failure test | Each individual cryptographic gap and the identification of the endpoint games |
 | PERC20Overlap.sol and benchmark_relay.py | Six VKs in one local registry, issued packet replay, receipt decisions and final roots | Prover and compiler correctness, setup and adaptive proof simulation |
 
-A fixed random tape makes the public renderer deterministic. In Lean the
-metadata type is arbitrary, so encoding only the allowed release fields
-is a modeling obligation. A name function can extend any finite consistent
-assignment of first-occurrence labels. The trace theorem uses one injective
+A fixed random tape makes the public renderer deterministic.
+PrivateSession specializes the generic PrivateRelay renderer. It derives a header from the actual
+reference, injection, passive set and amount. A slot is an index and
+either a passive numerical credit (including zero) or no disclosure.
+The public packet type can carry the call and notice vector. An adaptive
+plan may use its private wallet replies, while the replay never sees
+them. Theorems are pathwise with a common renderer. They do not identify
+the real and simulated cryptographic algorithms.
+A name function can extend any finite consistent assignment of first-occurrence labels. The trace theorem uses one injective
 extension. The online simulator needs only the labels already issued.
 
 For independent deployments with disjoint domains and separate setups,
@@ -215,49 +297,20 @@ The distinction for globally shared parameters follows [Canetti, Dodis, Pass
 and Walfish](https://eprint.iacr.org/2006/432.pdf). The tag comparison uses
 the [random oracle model of Bellare and Rogaway](https://web.cs.ucdavis.edu/~rogaway/papers/ro-abstract.html).
 
-## Visible notices
+### Concrete configuration
 
-Proposition 1 provides private notifications. Section 4.5 separately
-considers a visible, fixed-size encrypted vector alongside each issued
-call. The base bound alone does not cover this traffic.
+The pinned Barretenberg binary identifies the EVM verifier target as
+Keccak with zero knowledge enabled. The [Barretenberg guide](https://github.com/AztecProtocol/aztec-packages/blob/next/barretenberg/docs/docs/getting_started.md)
+describes the EVM target. The six-verifier run uses six verification
+keys on one chain, and the cancellation experiment uses a distinct
+two-verifier deployment. Neither test builds a joint simulation setup
+or implements the adaptive proof oracle. The single-key tag premise
+concerns the exact unkeyed hash input in the circuit, not the separate
+keyed interface described in [RFC 7693](https://www.rfc-editor.org/rfc/rfc7693.html).
+In particular, the tag game supplies the related account public key.
+The conditional bound does not certify concrete UltraHonk, BLAKE2s,
+ElGamal or sealed-box parameters.
 
-An authenticated directory gives each registered account an independent
-viewing public key. The private keys for C are disclosed alongside their
-ordinary keys. Assume honest issuance, hidden network origins, reliable
-delivery of the complete vector, no observable per-account fetches,
-correct encryption and decryption, and an ordered, authenticated scan of
-successful settlements. Availability and also the association of a vector
-with its call are external to the contract. Anyone can construct a sealed
-box. An opening check authenticates a value against the chain, never the
-identity of its author.
-
-In the monitored real game give private responses from the ideal ledger,
-as in the base proof. With a synchronized prior and the original notice,
-the local update agrees by Receipt.update_iff and correctness of the
-openings. A payer instead uses its winning local record. Account for
-any additional real correctness exceptions in B. The environment cannot
-inspect local processing of alternative ciphertexts, learn private
-openings or submit its own notifications. In the next game replace the
-amount in every unexposed slot by zero. For each slot, challenge the
-encryption of the actual 40-byte message against its counterpart with
-the same public digest and a zero amount. This happens at issuance,
-after the call is fixed. Cache and replay the exact vector. Use a
-multi-user chosen-plaintext bound εN for at most L/2 such slots across
-adaptively requested packets, with the indicated auxiliary information,
-independent viewing keys and fresh encryption randomness. Public metadata
-and passive amounts remain available. A passive slot is zero or the
-already disclosed positive change, even before settlement.
-
-Now the public vector can be computed from the current game's call,
-directory, list and passive disclosures. Recompute its digests from that
-game's call. The remaining switches are those of Proposition 1, with
-the public vector as efficient post-processing. Under these premises the
-joint bound is
-
-    B + εN + ε₀ + q εP(q) + h δ(q) + εE(L).
-
-Hybrid.notice_bound verifies the arithmetic only. We have not proved the
-encryption premise for the library. Active issuers, missing notices,
-or observable targeted fetching are outside this extension. Read the
-[benchmark notes](../benchmarks/receipt/README.md) for the exact wire
-format, implementation boundary and local delivery method.
+See [the mixed issuance experiment](../benchmarks/relay/README.md),
+[the receipt format](../benchmarks/receipt/README.md) and the
+[passive observer calculation](../benchmarks/set-privacy/README.md).

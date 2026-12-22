@@ -1,0 +1,15 @@
+packet,width,label,account,credit
+pay,4,0,3,30
+pay,4,0,4,0
+change,4,0,3,0
+change,4,0,4,0
+wide,8,0,3,0
+wide,8,0,4,0
+wide,8,0,6,0
+wide,8,0,7,0
+cancel,4,0,3,0
+cancel,4,0,4,0
+other,8,1,3,0
+other,8,1,4,0
+other,8,1,6,10
+other,8,1,7,0

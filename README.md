@@ -218,3 +218,18 @@ and the [Lean model](lean/README.md#recipient-openings).
     .tools/receipt/bin/python -m pip install -r scripts/requirements-receipt.txt
     .tools/receipt/bin/python scripts/test_receipt.py
     .tools/receipt/bin/python scripts/benchmark_receipt.py solidity/out/receipt.csv
+
+## Issuance, cancellation and passive disclosures
+
+With the same receipt environment, run the [mixed session](benchmarks/relay/README.md#payments-and-cancellation-with-notices)
+and the [two-packet calculation](benchmarks/set-privacy/README.md#known-receive-only-keys).
+
+    .tools/receipt/bin/python scripts/benchmark_session.py solidity/out/session
+    python3 scripts/test_passive_privacy.py
+    python3 scripts/passive_privacy.py solidity/out/passive.csv
+
+The first experiment compares the private ledger, public label replay
+and EVM decisions across 48 schedules. The calculation separately
+predicts optimal single guesses for both roles when the observer has
+designated receive-only keys. The [Lean session proofs](lean/README.md#adaptive-wallet-sessions)
+cover abstract histories and count the encryption challenges.

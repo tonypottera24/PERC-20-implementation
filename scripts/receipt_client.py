@@ -132,9 +132,9 @@ def confirm(node, txid, keys):
     return Finalized(previous, root, tx["input"], rows)
 
 
-def issue(project, wallet, secret, rows, ids, receiver, amount, directory):
+def issue(project, wallet, secret, rows, ids, receiver, amount, directory, *, cancel=False):
     """Only the payer's two openings enter a witness. All other rows are public."""
-    if not 0 < amount <= wallet.balance or receiver == wallet.account:
+    if not (amount == 0 if cancel else 0 < amount <= wallet.balance) or receiver == wallet.account:
         raise Refused("invalid payment")
     nodes = tree(rows)
     if nodes[1] != wallet.root:

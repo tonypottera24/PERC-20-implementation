@@ -144,3 +144,46 @@ checks the live root and checkpoint against an independent reconstruction
 from plaintext balances, counters and accumulated test coins. Gas may
 vary with proof bytes. The six orders are exhaustive permutations of
 one fixture, so the frequency of winners is not a forecast.
+
+## Known receive-only keys
+
+    python3 scripts/test_passive_privacy.py
+    python3 scripts/passive_privacy.py solidity/out/passive.csv
+
+The passive.csv file contains 390 policy evaluations. Fix c of n accounts
+as receive-only before sampling. The model uses equal funding, the same
+reference and the same positive amount twice. The observer sees both
+lists, their common label, the policy and each selected passive credit
+at issuance. Choose a uniform payer outside the passive set C and a
+uniform first recipient among all other accounts. Pin repeats the exact
+packet. Redraw keeps the roles and samples covers again. Replace keeps
+the payer and chooses a new independent recipient, possibly the same one.
+Timing, cancellations and reasons to replace a payment are outside this
+calculation.
+
+Let u count active accounts in the first list S and k count active
+accounts common to S and T. Exchangeability gives payer success 1/k.
+A first positive passive credit identifies that recipient with certainty,
+an event of probability c/(n-1). Otherwise recipient success is 1/k
+for Pin or Redraw. Under Replace, conditional on the payer, each of
+the other u-1 active members is equally likely to receive the first
+payment. An active member absent from T cannot be the payer. Guessing
+one gives success 1/(u-1) if u exceeds k. If u equals k the marginal
+is uniform on all u. This hidden branch requires u at least two.
+
+For Pin and Redraw condition on recipient exposure and intersection
+size j. Sample the j-2 shared covers uniformly from the n-2 remaining
+accounts. For Replace sample m-1 members from the n-1 nonpayers.
+Among those u-1 active members, k-1 also occur in the second sample.
+Given u, exposure of the first recipient has probability (m-u)/(m-1).
+All hypergeometric weights use exact rational arithmetic. Only the CSV
+output is rounded. The enumerator groups 812,313 labeled histories
+by observation for every width from two through n at n from two to
+seven, plus width four at n equal to eight, for every c from zero to n-1.
+
+The recipient_guess column averages across exposed and hidden first
+recipients. hidden_recipient_guess conditions on the latter and is blank
+if that event has probability zero. unique_payer is the chance of k=1.
+For n=256, c=64 and m=4, a pinned first list identifies the payer when
+all three other positions are passive, with probability 1.53 percent.
+Pinning prevents further narrowing by list intersection.

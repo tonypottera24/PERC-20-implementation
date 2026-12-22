@@ -56,10 +56,11 @@ def enroll(path, secrets, funds):
     return b"".join(b"".join(values[i : i + 6]) + bytes(128) for i in range(0, len(values), 6))
 
 
-def verifier(project, width):
-    out = OUT / "receipts" / f"m{width}"
+def verifier(project, width, *, cancellation=False):
+    kind = "Session" if cancellation else "Receipt"
+    out = OUT / ("sessions" if cancellation else "receipts") / f"m{width}"
     out.mkdir(parents=True, exist_ok=True)
-    contract = out / f"Receipt{width}HonkVerifier.sol"
+    contract = out / f"{kind}{width}HonkVerifier.sol"
     run(
         BB,
         "write_solidity_verifier",
