@@ -131,3 +131,12 @@ regenerate them. See [settlement and assumptions](solidity/README.md),
 This is a transfer-only research prototype with public test keys and
 deterministic fixtures. It provides no wallet, anonymous network transport,
 fee mechanism, general token bridge or production security assurance.
+
+## Comparison with Anonymous Zether
+
+The [matched transfer benchmark](benchmarks/anonymous-zether/README.md)
+runs the archived Anonymous Zether prover and contracts beside the group
+transfer on a local Cancun EVM. It reports receipt gas, serialized proof
+and call sizes, and client times for 4, 8 and 16 members. Its dedicated
+comparison driver fetches a pinned upstream revision and installs its
+locked npm dependencies in a temporary directory.

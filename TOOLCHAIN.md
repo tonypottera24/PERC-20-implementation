@@ -17,3 +17,10 @@ Noir compatibility map.
 The bootstrap scripts install these tools under `.tools`,
 verify the Foundry release checksum, and do not modify the user's shell
 profile or global toolchain.
+
+## Anonymous Zether comparison only
+
+The additional benchmark uses Node.js 26.12.1 and npm 11.20.0 in the
+recorded run. Its lockfile pins solc-js 0.7.0 and the upstream proof
+dependencies. The runner uses Git and npm in a temporary directory.
+See [reproduction details](benchmarks/anonymous-zether/README.md).

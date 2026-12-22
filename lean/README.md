@@ -61,3 +61,16 @@ renamed tags alone, including repeated submissions.
 The model abstracts proof verification, tag generation and encryption.
 Computational anonymity, network behavior, EVM bytecode and a complete
 UC realization remain outside the Lean development.
+
+## Preparing and scheduling packets
+
+`PrivateSchedule.lean` defines immutable packet handles. A finite decision
+tree can prepare a payment, send any handle or stop. The next command can
+depend on the last success bit. Issuing a packet checks historical funds
+and ranges once. The queue retains packets even after successful delivery.
+`Schedule.retained` shows that settlement preserves each stored reference.
+`Schedule.scheduled_refines` and `Schedule.from_genesis` prove that a tag
+test and a live version and funds test give identical decisions, final
+projected states and queues for all such trees. The plaintext state and
+queue are internal objects in this comparison. The online simulation of
+cryptographic transcripts in the paper is a separate conditional argument.

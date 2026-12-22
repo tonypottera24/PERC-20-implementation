@@ -183,14 +183,16 @@ second payment. Each payment increments the payer's encrypted version.
 At the maximum uint64 version this key must stop spending. The contract
 also rejects zero tags, zero digests and noncanonical outputs.
 
-The manuscript compares honest payment sequences for a passive public
-observer without member secrets. It fixes the schedule, relay, anchors,
-retransmissions, tag equality pattern and public decisions. The argument
-assumes independent fresh randomness for all 2m ciphertexts per payment,
-multi-user encryption privacy, joint tag pseudorandomness with the public
-keys, and multi-theorem proof simulation. Scalar validity alone cannot
-enforce independence. Tests use known deterministic values and check
-behavior only.
+The manuscript considers a relay without member secrets or network
+origins. The relay can schedule, delay, omit and repeat issued packets
+after observing the public transcript. The ideal interface discloses
+packet and reference handles, timing, decisions and equality of tags.
+It excludes corruption and transactions constructed by a malicious
+prover. The conditional argument assumes fresh independent randomness,
+adaptive multi-user encryption privacy, joint tag pseudorandomness given
+the public keys and genesis, and multi-theorem proof simulation on the
+modified inputs. Scalar checks alone cannot enforce independence.
+The deterministic tests check behavior only.
 
 Membership, relay, tag and digest are visible. Each successful payment
 writes the same 8m account words plus a tag-dependent mapping entry.

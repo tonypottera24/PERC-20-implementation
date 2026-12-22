@@ -1,0 +1,82 @@
+# Matched Anonymous Zether and PERC-20 transfers
+
+The manuscript's Table 5 reports the medians of paired.csv. Each row
+summarizes two successful local transactions and the first proof timing.
+There are 11 measured pairs of implementations per size, or 132 measured
+transactions. The earlier 69-receipt experiment in ../private-transfer
+tests a different set of schedules and uses a single run per schedule.
+
+## Reproduction
+
+Run from the implementation root after following TOOLCHAIN.md. The reference
+machine used Apple M5, Node.js 26.12.1 and npm 11.20.0. Git and access to
+GitHub and the npm registry are required to rebuild the baseline. All
+accounts and proofs are for local experiments only.
+
+    export PYTHONDONTWRITEBYTECODE=1
+    python3 scripts/test_private_transfer.py --all
+    python3 scripts/benchmark_zether.py solidity/out/paired.csv
+    python3 scripts/benchmark_zether.py --summary benchmarks/anonymous-zether/paired.csv
+
+The last command summarizes the archived run without downloading anything.
+For a smoke test add --trials 1 to the second command. The default is 11.
+The harness downloads the upstream sources at
+[be12ba6](https://github.com/Consensys-inc-archive/anonymous-zether/tree/be12ba6336607b26f235730a0c792a00d79625b5)
+in a temporary directory and installs the comparison dependencies there
+using npm ci with lifecycle scripts disabled. The Solidity sources and
+proof library are unmodified. The driver calls the prover directly with
+the required opposite-parity sender and recipient indices. It omits the
+wallet's shuffle, network waits and epoch polling. No baseline account
+keys or compiled contracts are saved in this repository.
+
+## Workload
+
+For each size, both systems use the same local Cancun Anvil process,
+chain 31337, block gas limit 60 million and relay account. PERC-20 uses
+Solidity 0.8.27 targeting Cancun. AZ uses solc-js 0.7.0 targeting Istanbul
+for its original contract sources. Both use 200 optimizer runs. AZ uses
+the upstream ERC-20, burn, transfer and inner-product verifier contracts.
+The PERC-20 driver installs the verifier-bound pool runtime at the test
+address used by the circuit. Deployment, registration, initialization
+and funding are outside the receipts. Protocol fees are zero.
+
+A and B start with 100 each and all others with 5. A and then B each pay
+C 40 in separate transactions using the same pre-payment snapshot. There
+is no epoch change between these calls. AZ uses a 3,600-second test epoch
+to keep the run inside one epoch. Funding occurs in the preceding epoch.
+The harness checks the epoch of both transactions. The first AZ receipt
+includes rollover, the second does not. The first PERC-20 transaction
+populates encrypted counters initially represented by zero words. PERC-20
+uses the deterministic synthetic inputs of test_private_transfer.py. AZ
+uses fresh test keys and prover randomness. Both generate new proofs per
+trial and require successful EVM verification for both transactions.
+The driver restores state before each pair of transfers, discards one
+warm-up trial per system and size, then alternates which system runs first.
+
+The AZ driver checks expected current and next-epoch balances through
+simulateAccounts against known test values. In a separate untimed run it
+checks a second A-to-B payment of 55 in isolation, then verifies that the
+same call after A pays C fails the nonce check via eth_call. C has a
+spendable 5 until rollover, then has 45, sends 25, and the expected next
+balances are checked. The corresponding PERC-20 repeat and forward cases
+use new proofs at the successor state from the private-transfer suite.
+
+## Fields and interpretation
+
+- first_gas and second_gas are receipt gasUsed including calldata.
+- proof_bytes counts the serialized proof argument. calldata_bytes counts
+  the entire ABI call including that proof. Both calls must match in size.
+- prepare_ms is AZ change and epoch-tag construction or Nargo witness
+  execution on a compiled circuit. prove_ms covers the upstream JavaScript
+  proof call and serialization or the Barretenberg prove process.
+- total_ms is the sum for the first payment before rounding. Report its
+  median directly. The AZ timer uses a warm Node process. PERC-20 includes
+  CLI startup and file I/O. Neither timer includes compilation, setup,
+  retrieving or opening balances, RPC, ABI encoding or verification.
+
+All timing data describe these specific client paths. Different languages,
+proof systems, amount ranges (32 versus 64 bits), initial storage writes
+and compilers prevent attributing the difference solely to the authorization
+mechanism. Ethereum mainnet costs, wallet latency and effective anonymity
+are outside the measurement. Proof bytes, epoch number and wall times
+vary between runs. The reference CSV preserves the observations used in print.

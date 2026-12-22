@@ -6,3 +6,4 @@ import Perc20.Correspondence
 import Perc20.PrivateRecipient
 import Perc20.PrivateTransfer
 import Perc20.PrivateRefinement
+import Perc20.PrivateSchedule
