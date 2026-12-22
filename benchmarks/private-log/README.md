@@ -112,3 +112,9 @@ Reused counts complete prefix blocks, including those nested in a single
 cached proof. Circuit sizes are the backend's circuit_size by target.
 The measurements cover functional agreement. They give no cryptographic
 security estimate or throughput guarantee.
+
+## Incremental recovery and scale
+
+See the [incremental measurement guide](incremental.md) for the three
+directory sizes, storage and timing definitions, one-event checkpoint
+boundaries and the separate trace with a verified payment at every height.

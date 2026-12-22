@@ -151,41 +151,70 @@ class Wallet:
     def key(self, directory):
         return digest(5, self.spend, (directory.chain << 160) + directory.pool)
 
-    def scan(self, directory, records, curve):
-        """Use only this wallet's secrets and finalized public records."""
+    def apply_opening(self, directory, cursor, row, value, salt):
+        """Advance from one trusted local opening without repeating key agreement."""
+        balance, version, prefix = cursor
         key = self.key(directory)
+        if row.tag == digest(6, key, version):
+            balance -= row.debit ^ (digest(7, key, row.credit) % LIMIT)
+            version += 1
+        if not 0 <= balance < LIMIT:
+            raise ValueError("invalid local debit")
+        if (
+            value
+            and commitment(directory.entries[self.index].leaf, salt, value)
+            != row.credit
+        ):
+            raise ValueError("invalid local credit")
+        balance += value
+        if not 0 <= balance < LIMIT:
+            raise ValueError("invalid local opening")
+        return balance, version, row.extend(prefix)
+
+    def scan_from(self, directory, records, curve, cursor):
+        """Decode only a supplied suffix. The caller authenticates both ends."""
         leaf = directory.entries[self.index].leaf
-        balance, version, prefix = self.initial, 0, 0
-        amounts, salts = [], []
-        cursors = [(balance, version, prefix)]
-        for row in records:
-            prefix = row.extend(prefix)
-            if row.tag == digest(6, key, version):
-                balance -= row.debit ^ (digest(7, key, row.credit) % LIMIT)
-                version += 1
-            z = curve.multiply(self.viewing, (row.rx, row.ry))
+        if not isinstance(records, (tuple, list)):
+            records = list(records)
+        points = [(r.rx, r.ry) for r in records]
+        shared = (
+            curve.many([self.viewing] * len(points), points)
+            if hasattr(curve, "many")
+            else [curve.multiply(self.viewing, q) for q in points]
+        )
+        amounts, salts, cursors = [], [], [cursor]
+        for row, z in zip(records, shared, strict=True):
             salt = digest(10, *z, size=32)
             value = row.notice ^ (digest(11, *z, size=32) % LIMIT)
             if commitment(leaf, salt, value) != row.credit:
                 salt, value = 0, 0
+            cursor = self.apply_opening(directory, cursor, row, value, salt)
             amounts.append(value)
             salts.append(salt)
-            balance += value
-            if not 0 <= balance < LIMIT:
-                raise ValueError("invalid local opening")
-            cursors.append((balance, version, prefix))
-        return balance, version, prefix, amounts, salts, cursors
+            cursors.append(cursor)
+        return *cursor, amounts, salts, cursors
+
+    def scan(self, directory, records, curve):
+        """Use only this wallet's secrets and finalized public records."""
+        return self.scan_from(directory, records, curve, (self.initial, 0, 0))
 
     def prepare(self, directory, records, curve, payee, amount, cap):
+        _, _, _, amounts, salts, cursors = self.scan(directory, records, curve)
+        return self.assemble(
+            directory, records, payee, amount, cap, 0, amounts, salts, cursors
+        )
+
+    def assemble(
+        self, directory, records, payee, amount, cap, offset, amounts, salts, cursors
+    ):
+        """Construct witnesses from already authenticated cursor and opening arrays."""
         if (
             not 0 <= amount < LIMIT
             or not 0 <= payee < directory.n
             or self.index == payee
         ):
             raise ValueError("invalid payment")
-        balance, version, _, amounts, salts, cursors = self.scan(
-            directory, records, curve
-        )
+        balance, version, _ = cursors[-1]
         if amount > balance or cap < 1:
             raise ValueError("insufficient funds or invalid segment width")
         target = directory.entries[payee]
@@ -212,8 +241,8 @@ class Wallet:
                     chain=directory.chain,
                     pool=directory.pool,
                     registry=directory.root,
-                    start=start,
-                    height=end,
+                    start=offset + start,
+                    height=offset + end,
                     prior=prior,
                     prefix=prefix,
                     before=before,

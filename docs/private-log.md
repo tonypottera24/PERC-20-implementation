@@ -158,15 +158,98 @@ digests. Verifying a Noir witness alone does not establish proof validity.
 The harness runs native verification on every new recursive proof and
 checks the outer proof again through Solidity.
 
-A synthetic wallet caches at most two recent checkpoints per domain,
+The original segmented witness builder caches at most two recent checkpoints per domain,
 directory and payer in one prover instance. A checkpoint stores the end
 height and digest, link, blind and proof. A new request matches the
 domain, account, height and digest before resuming. It always reproves
 the full block nearest the finalizer with a fresh link, even on a cache
 hit. A retry reuses the entire packet. Inner proofs and their inputs stay
-local. Cache loss causes a cold rebuild. The wallet still scans all h
-events to obtain local openings. No pruning, durable recovery, proof of
-cache confidentiality or constant-time wallet processing is claimed.
+local. Cache loss causes a cold rebuild. This first implementation scans all h events on each issuance.
+
+## Incremental synchronization
+
+The [streaming wallet](../scripts/incremental_log.py) uses the same
+Noir circuits, contract and payment statements. It takes an enrolled
+wallet, authenticated directory, matching prover, stride and curve
+helper. The caller supplies a contiguous sequence of finalized events
+and the confirmed starting and ending heads. A head consists of the
+height and log digest. A digest authenticates T, C and D. It does not
+include R or V, so the wallet must obtain the full notices from authentic
+finalized receipts. A reorganization requires returning to a consistent
+saved head or replaying from genesis.
+
+The private state at height h consists of an optional certificate for k
+full blocks, its opening and cursor, and a suffix of r records with the
+corresponding credit openings and cursors. Initially k and r are zero.
+Here h = kw + r. The suffix has at most 2w records, and r > w whenever
+k is positive.
+
+1. Decode the new events in batches of at most w. Apply each debit and
+   credit in order. If the suffix would exceed 2w, certify its oldest w
+   records, advance the boundary and discard just those w. At most one
+   such shift occurs per batch. Install the result only if both positions,
+   the event count and the final digest agree.
+2. At payment time form witnesses from retained openings. When h exceeds w,
+   prove one full block with a fresh blind, followed by the final segment.
+   Otherwise use the original direct circuit. A new issuance never reuses
+   the immediate predecessor of the final proof. A byte-identical retry
+   needs no new issuance.
+3. To resume after a restart, authenticate and decrypt the saved state.
+   Check the independently supplied saved head, account, directory,
+   domain, stride and verification keys. Check the boundary opening and
+   reconstruct the retained cursors using the stored openings. No prior
+   Diffie–Hellman evaluations are needed. A certificate was verified at
+   creation and is checked again when used inside a proof.
+
+With fixed stride and directory the wallet decodes exactly the new
+events. After initial filling, each w more events cause one new prefix
+proof. The first appears at 2w + 1. The cost of that event can dominate
+an otherwise inexpensive batch. Payment proving performs one or two
+circuit calls at any height, with a fixed deployment profile. Directory
+storage, event availability, key custody and the global ledger remain
+separate costs.
+
+The prototype uses [PyNaCl SecretBox](https://pynacl.readthedocs.io/en/latest/secret/)
+with a separate caller-held random key. It writes a private temporary
+file and replaces the prior file atomically. The encrypted file holds
+a profile binding, offset, boundary cursor, up to one prefix certificate
+with its link and blind, and eight 32-byte words per retained event.
+With the pinned proof encoding the total length is 200 + 256r bytes,
+plus 14,720 bytes when k is positive. The caller keeps an independent
+record of the expected finalized head. Encryption by itself cannot tell
+whether a valid older file is current. No cache key, secret scalar,
+directory or prover workspace is included in that size. Prover scratch
+files must stay local. The experiments use temporary, synthetic keys and
+do not implement production key management or a finality service.
+
+The [live trace](../scripts/benchmark_wallet_boundaries.py) provides a
+working example. The wallet API separates the external receipt source
+and local key store from the proof workspace.
+
+```python
+wallet = IncrementalWallet(owner, directory, curve, prover, stride)
+if saved_head is not None:
+    wallet.restore(cache_key, cache_path.read_bytes(), saved_head)
+start = wallet.state.head
+wallet.sync(start, new_finalized_events, confirmed_end)
+wallet.save(cache_path, cache_key)
+proof, public_inputs, witness_ms, prove_ms = wallet.prove(
+    recipient, amount, direct_prover
+)
+```
+
+Here saved_head and confirmed_end are authenticated Head objects.
+new_finalized_events yields only records after start through confirmed_end.
+Keep the expected head independently of the file. direct_prover is a local
+callback for a single segment, as in the probe. Payee and amount stay
+local. Send only the returned proof and public inputs through the relay.
+Issuing a proof does not count as a debit. The next sync must include
+the actual finalized record if it settles.
+
+The [Lean model](../lean/Perc20/PrivateIncremental.lean) tracks the
+meaning of the saved boundary using a ghost prefix. See the
+[measurement guide](../benchmarks/private-log/incremental.md) for the
+roles of the full scan, private proof construction and EVM checks.
 
 ## Conditional endpoint comparison
 

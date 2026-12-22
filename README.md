@@ -7,13 +7,16 @@ per transfer. A wallet proves both directory paths privately and scans
 the confirmed log for its own debits and credits. Blinded commitments
 link consecutive proof segments. The transaction discloses its reference
 height and tag equality. Version retries remain linkable. The recursive
-adapter verifies one proof per settlement. The wallet still scans the log
-and cold proving work grows with the reference height. Endpoint privacy
-is conditional on the assumptions in the protocol description.
+adapter verifies one proof per settlement. A synchronized
+[wallet](scripts/incremental_log.py) decodes only new events. It retains one private prefix proof and at most two strides of
+recent history. Cold synchronization still processes the full log.
+Endpoint privacy is conditional on the assumptions in the protocol description.
 
 See the [experiment guide](benchmarks/private-log/README.md) for the
 paired runs, fresh proof measurements and the two-chain comparison
-of segmented and recursive settlement.
+of segmented and recursive settlement. The [scale study](benchmarks/private-log/incremental.md)
+records the separate costs of scanning, certifying a prefix, restoring
+an encrypted checkpoint and issuing a payment.
 The list protocols below remain available as separate comparisons.
 
 ## Conference implementation

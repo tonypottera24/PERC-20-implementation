@@ -207,3 +207,17 @@ balance bound and funding result to the last block, including a pending
 payment with a fresh tag. The model assumes authenticated records and
 consistent abstract claims. It does not verify the recursive backend,
 proof bytes, compiler, hash functions, or cache implementation.
+
+PrivateIncremental.lean models a wallet containing a certified cursor,
+a bounded suffix and a current cursor. The records before the boundary
+are ghost data in the specification. The executable feed rule advances
+the current cursor with just the new batch. On overflow it also moves
+the boundary across one old full block. The proof of feed_preserves
+uses the actual take/drop split and the previous certificate. Theorems
+synchronized and after_restart cover arbitrary sequences of batches up
+to the stride. prefix_position proves that the discarded count is a
+multiple of the stride and characterizes the retained length. With a
+consistent checkpoint, restored_ledger gives exact funds and outgoing
+version for full openings. restored_bound allows missing credits. These
+claims require authenticated ledger inputs and consistent credit choices.
+They do not cover serialization, key management or cryptographic security.

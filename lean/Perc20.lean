@@ -17,3 +17,4 @@ import Perc20.PrivateSession
 import Perc20.PrivateSwitches
 import Perc20.PrivateLog
 import Perc20.PrivateRecursive
+import Perc20.PrivateIncremental

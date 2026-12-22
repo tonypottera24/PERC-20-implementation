@@ -185,6 +185,48 @@ class Prover:
         self.step = family_key(root / "step/target/key")
         self.cache = {}
 
+    def _connect(self, args, previous):
+        part = args.copy()
+        if previous is None:
+            if part["start"] != 0:
+                raise ValueError("missing prefix")
+        else:
+            if not previous.fits(part):
+                raise ValueError("discontinuous prefix")
+            key = self.base if part["start"] == len(part["tags"]) else self.step
+            part.update(
+                before=previous.link,
+                old_blind=previous.blind,
+                verify_key=key[:-1],
+                proof=previous.proof,
+            )
+        return part
+
+    def extend(self, args, previous):
+        part = self._connect(args, previous)
+        family = self.step if previous else EMPTY_FAMILY
+        part.update(family=family[:-1], family_hash=family[-1])
+        proof, data, w, elapsed = prove(self.root, "step" if previous else "base", part)
+        if words(data, 122) != [part[k] for k in ANCHOR + ("after",)] + family:
+            raise RuntimeError("prefix statement mismatch")
+        checkpoint = Checkpoint(
+            tuple(part[k] for k in DOMAIN),
+            part["payer"],
+            part["height"],
+            part["prefix"],
+            part["after"],
+            part["new_blind"],
+            words(proof, 458),
+        )
+        return checkpoint, w, elapsed
+
+    def finish(self, args, previous):
+        part = self._connect(args, previous)
+        proof, data, w, elapsed = prove(self.root, "final", part)
+        if words(data, 11)[:5] != [part[k] for k in ANCHOR]:
+            raise RuntimeError("final statement mismatch")
+        return proof, data, w, elapsed
+
     def compress(self, parts, cold=False):
         if len(parts) < 2:
             raise ValueError("use a direct proof for one segment")
@@ -196,39 +238,14 @@ class Prover:
         previous, skip = self.resume_point(candidates, parts)
         times = dict(reused=skip, prefix_witness_ms=0, prefix_prove_ms=0)
         for j in range(skip, len(parts)):
-            part = parts[j].copy()
-            if previous:
-                if not previous.fits(part):
-                    raise ValueError("discontinuous prefix")
-                part.update(
-                    before=previous.link,
-                    old_blind=previous.blind,
-                    verify_key=(self.base if j == 1 else self.step)[:-1],
-                    proof=previous.proof,
-                )
             if j == len(parts) - 1:
-                proof, data, w, elapsed = prove(self.root, "final", part)
-                if words(data, 11)[:5] != [part[k] for k in ANCHOR]:
-                    raise RuntimeError("final statement mismatch")
+                proof, data, w, elapsed = self.finish(parts[j], previous)
                 times.update(final_witness_ms=w, final_prove_ms=elapsed)
                 return proof, data, times
-            family = self.step if j else EMPTY_FAMILY
-            part.update(family=family[:-1], family_hash=family[-1])
-            proof, data, w, elapsed = prove(self.root, "step" if j else "base", part)
-            if words(data, 122) != [part[k] for k in ANCHOR + ("after",)] + family:
-                raise RuntimeError("prefix statement mismatch")
+            parent = previous
+            previous, w, elapsed = self.extend(parts[j], previous)
             times["prefix_witness_ms"] = round(times["prefix_witness_ms"] + w, 3)
             times["prefix_prove_ms"] = round(times["prefix_prove_ms"] + elapsed, 3)
-            parent = previous
-            previous = Checkpoint(
-                key[:3],
-                key[3],
-                part["height"],
-                part["prefix"],
-                part["after"],
-                part["new_blind"],
-                words(proof, 458),
-            )
             self.cache[key] = (previous, parent) if parent else (previous,)
 
     @staticmethod
