@@ -11,7 +11,7 @@ struct ElGamalCiphertext {
 
 global GRUMPKIN_SCALAR_MODULUS_LOW: Field = 201385395114098847380338600778089168199;
 global GRUMPKIN_SCALAR_MODULUS_HIGH: Field = 64323764613183177041862057485226039389;
-global CONTEXT_DOMAIN_TAG: Field = 0x5045524332305f5452494349504845525f5631;
+global CONTEXT_DOMAIN_TAG: Field = 0x5045524332305f5452494349504845525f5632;
 global OP_TRANSFER: u8 = 1;
 global OP_APPROVE: u8 = 2;
 global OP_TRANSFER_FROM: u8 = 3;
@@ -75,6 +75,7 @@ fn context_digest(
     sender: Field,
     counterparty: Field,
     nonce: u64,
+    snapshot_id: u64,
 ) -> Field {
     pedersen_hash([
         CONTEXT_DOMAIN_TAG,
@@ -84,6 +85,7 @@ fn context_digest(
         sender,
         counterparty,
         nonce as Field,
+        snapshot_id as Field,
     ])
 }
 
@@ -94,6 +96,7 @@ fn assert_context(
     sender: Field,
     counterparty: Field,
     nonce: u64,
+    snapshot_id: u64,
     digest_witness: Field,
 ) {
     contract_address.assert_max_bit_size::<160>();
@@ -108,6 +111,10 @@ fn assert_context(
         "unsupported operation",
     );
     assert(
+        (operation != OP_TRANSFER_FROM) | (snapshot_id == 0),
+        "allowance snapshot ID must be zero",
+    );
+    assert(
         digest_witness
             == context_digest(
                 chain_id,
@@ -116,6 +123,7 @@ fn assert_context(
                 sender,
                 counterparty,
                 nonce,
+                snapshot_id,
             ),
         "context digest mismatch",
     );
@@ -128,6 +136,7 @@ fn assert_tricipher(
     sender: Field,
     counterparty: Field,
     nonce: u64,
+    snapshot_id: u64,
     key_1: EmbeddedCurvePoint,
     key_2: EmbeddedCurvePoint,
     ciphertext_1: ElGamalCiphertext,
@@ -147,6 +156,7 @@ fn assert_tricipher(
         sender,
         counterparty,
         nonce,
+        snapshot_id,
         digest_witness,
     );
 
@@ -190,6 +200,7 @@ fn main(
     bound_r_y: pub Field,
     bound_s_x: pub Field,
     bound_s_y: pub Field,
+    snapshot_id: pub u64,
     secret_key_1_low: Field,
     secret_key_1_high: Field,
     amount: u64,
@@ -222,6 +233,7 @@ fn main(
         sender,
         counterparty,
         nonce,
+        snapshot_id,
         key_1,
         key_2,
         ciphertext_1,
@@ -243,7 +255,7 @@ fn run_valid_case(operation: u8, key_1_secret: u64, key_2_secret: u64, amount: u
     let ciphertext_1 = encrypt_for_test(amount, scalar_from_u64(11), key_1);
     let ciphertext_2 = encrypt_for_test(amount, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(bound, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, operation, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, operation, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -252,6 +264,7 @@ fn run_valid_case(operation: u8, key_1_secret: u64, key_2_secret: u64, amount: u
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -305,7 +318,7 @@ fn rejects_cross_key_plaintext_mismatch() {
     let ciphertext_1 = encrypt_for_test(40, scalar_from_u64(11), key_1);
     let ciphertext_2 = encrypt_for_test(41, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(100, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -314,6 +327,7 @@ fn rejects_cross_key_plaintext_mismatch() {
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -336,7 +350,7 @@ fn rejects_wrong_secret_key() {
     let ciphertext_1 = encrypt_for_test(40, scalar_from_u64(11), key_1);
     let ciphertext_2 = encrypt_for_test(40, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(100, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -345,6 +359,7 @@ fn rejects_wrong_secret_key() {
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -367,7 +382,7 @@ fn rejects_false_bound_opening() {
     let ciphertext_1 = encrypt_for_test(40, scalar_from_u64(11), key_1);
     let ciphertext_2 = encrypt_for_test(40, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(99, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -376,6 +391,7 @@ fn rejects_false_bound_opening() {
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -398,7 +414,7 @@ fn rejects_wrong_randomness() {
     let ciphertext_1 = encrypt_for_test(40, scalar_from_u64(12), key_1);
     let ciphertext_2 = encrypt_for_test(40, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(100, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -407,6 +423,7 @@ fn rejects_wrong_randomness() {
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -429,7 +446,7 @@ fn rejects_zero_randomness() {
     let ciphertext_1 = encrypt_for_test(40, scalar_from_u64(0), key_1);
     let ciphertext_2 = encrypt_for_test(40, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(100, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -438,6 +455,7 @@ fn rejects_zero_randomness() {
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -460,7 +478,7 @@ fn rejects_wrong_context_digest() {
     let ciphertext_1 = encrypt_for_test(40, scalar_from_u64(11), key_1);
     let ciphertext_2 = encrypt_for_test(40, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(100, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -469,6 +487,7 @@ fn rejects_wrong_context_digest() {
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -497,7 +516,7 @@ fn rejects_oversized_address() {
     let ciphertext_2 = encrypt_for_test(40, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(100, scalar_from_u64(13), key_1);
     let oversized_address = 1461501637330902918203684832716283019655932542976;
-    let digest = context_digest(31337, oversized_address, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, oversized_address, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     assert_tricipher(
         31337,
@@ -506,6 +525,7 @@ fn rejects_oversized_address() {
         0x1111,
         0x2222,
         7,
+        0,
         key_1,
         key_2,
         ciphertext_1,
@@ -528,7 +548,7 @@ fn prints_reference_fixture() {
     let ciphertext_1 = encrypt_for_test(40, scalar_from_u64(11), key_1);
     let ciphertext_2 = encrypt_for_test(40, scalar_from_u64(19), key_2);
     let bound_ciphertext = encrypt_for_test(100, scalar_from_u64(13), key_1);
-    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7);
+    let digest = context_digest(31337, 0x1234, OP_TRANSFER, 0x1111, 0x2222, 7, 0);
 
     println(key_1.x);
     println(key_1.y);

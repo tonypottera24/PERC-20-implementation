@@ -1,0 +1,6 @@
+[package]
+name = "perc20_private_recipient"
+type = "bin"
+authors = [""]
+
+[dependencies]

@@ -90,15 +90,15 @@ library Grumpkin {
 }
 
 /// @notice Executable adapter for the paper's two-party confidential operations.
-/// @dev This is not a complete ERC-20 contract. Deployment supply proofs and a bounded
-///      storage-lifecycle policy are intentionally outside this adapter's scope.
+/// @dev Uses a fixed history capacity per deployment. Capacity zero selects the
+///      unbounded, ID-indexed control for comparison.
 contract PERC20OperationAdapter {
     using Grumpkin for Grumpkin.Point;
 
     uint8 public constant OP_TRANSFER = 1;
     uint8 public constant OP_APPROVE = 2;
     uint8 public constant OP_TRANSFER_FROM = 3;
-    uint256 public constant PUBLIC_INPUT_COUNT = 22;
+    uint256 public constant PUBLIC_INPUT_COUNT = 23;
 
     error ZeroAddress();
     error UnauthorizedBootstrap();
@@ -115,6 +115,7 @@ contract PERC20OperationAdapter {
     error ContextCounterpartyMismatch();
     error ContextNonceMismatch();
     error NonceExhausted();
+    error AllowanceSnapshotIdNotZero();
     error PublicKeyMismatch();
     error BoundNotAdmissible();
     error AllowanceBoundMismatch();
@@ -130,6 +131,8 @@ contract PERC20OperationAdapter {
         Grumpkin.Point publicKey;
         Ciphertext balance;
         uint64 historyVersion;
+        uint64 firstSnapshotId;
+        uint64 latestSnapshotId;
     }
 
     struct Allowance {
@@ -139,13 +142,13 @@ contract PERC20OperationAdapter {
 
     ITriCipherVerifier public immutable verifier;
     address public immutable bootstrapAuthority;
+    uint64 public immutable historyCapacity;
     bool public genesisInitialized;
 
     mapping(address account => Account) private accounts;
     mapping(address owner => mapping(address receiver => Allowance)) private allowances;
     mapping(address caller => uint64) public nonces;
-    mapping(address account => mapping(uint64 version => mapping(bytes32 ciphertextHash => bool))) private
-        balanceHistory;
+    mapping(address account => mapping(uint64 index => bytes32 ciphertextHash)) private balanceHistory;
 
     event AccountRegistered(address indexed account, uint256 keyX, uint256 keyY);
     event ConfidentialTransfer(
@@ -174,11 +177,13 @@ contract PERC20OperationAdapter {
         address verifierAddress,
         address initialHolder,
         Grumpkin.Point memory initialPublicKey,
-        Ciphertext memory initialBalance
+        Ciphertext memory initialBalance,
+        uint64 capacity
     ) {
         if (verifierAddress == address(0)) revert ZeroAddress();
         verifier = ITriCipherVerifier(verifierAddress);
         bootstrapAuthority = msg.sender;
+        historyCapacity = capacity;
 
         if (initialHolder != address(0)) {
             genesisInitialized = true;
@@ -222,13 +227,13 @@ contract PERC20OperationAdapter {
         Ciphertext memory senderAmount = _ciphertext(publicInputs, 10);
         Ciphertext memory receiverAmount = _ciphertext(publicInputs, 14);
         Ciphertext memory bound = _ciphertext(publicInputs, 18);
-        if (!_isHistoricalBalance(msg.sender, bound)) revert BoundNotAdmissible();
+        if (!_isHistoricalBalance(msg.sender, uint256(publicInputs[22]), bound)) revert BoundNotAdmissible();
         _verifyProof(proof, publicInputs);
 
         senderAccount.balance = _subtractCiphertext(senderAccount.balance, senderAmount);
         receiverAccount.balance = _addCiphertext(receiverAccount.balance, receiverAmount);
         _resetHistory(msg.sender, senderAccount.balance);
-        _insertHistory(receiver, receiverAccount.balance);
+        if (receiver != msg.sender) _insertHistory(receiver, receiverAccount.balance);
 
         _consumeNonce(msg.sender, nonce);
         emit ConfidentialTransfer(
@@ -246,7 +251,7 @@ contract PERC20OperationAdapter {
         Ciphertext memory ownerAmount = _ciphertext(publicInputs, 10);
         Ciphertext memory receiverAmount = _ciphertext(publicInputs, 14);
         Ciphertext memory bound = _ciphertext(publicInputs, 18);
-        if (!_isHistoricalBalance(msg.sender, bound)) revert BoundNotAdmissible();
+        if (!_isHistoricalBalance(msg.sender, uint256(publicInputs[22]), bound)) revert BoundNotAdmissible();
         _verifyProof(proof, publicInputs);
 
         Allowance storage previous = allowances[msg.sender][receiver];
@@ -278,6 +283,7 @@ contract PERC20OperationAdapter {
         Ciphertext memory receiverAmount = _ciphertext(publicInputs, 10);
         Ciphertext memory ownerAmount = _ciphertext(publicInputs, 14);
         Ciphertext memory bound = _ciphertext(publicInputs, 18);
+        if (publicInputs[22] != bytes32(0)) revert AllowanceSnapshotIdNotZero();
         Allowance storage current = allowances[owner][msg.sender];
         if (!_ciphertextsEqual(bound, current.receiverView)) revert AllowanceBoundMismatch();
         _verifyProof(proof, publicInputs);
@@ -285,7 +291,7 @@ contract PERC20OperationAdapter {
         current.receiverView = _subtractCiphertext(current.receiverView, receiverAmount);
         current.ownerView = _subtractCiphertext(current.ownerView, ownerAmount);
         receiverAccount.balance = _addCiphertext(receiverAccount.balance, receiverAmount);
-        _insertHistory(msg.sender, receiverAccount.balance);
+        _resetHistory(msg.sender, receiverAccount.balance);
 
         _consumeNonce(msg.sender, nonce);
         emit ConfidentialTransferFrom(
@@ -312,8 +318,17 @@ contract PERC20OperationAdapter {
         return (stored.ownerView, stored.receiverView);
     }
 
-    function isHistoricalBalance(address accountAddress, Ciphertext calldata ciphertext) external view returns (bool) {
-        return _isHistoricalBalance(accountAddress, ciphertext);
+    function snapshotRange(address accountAddress) external view returns (uint64 first, uint64 latest) {
+        Account storage stored = _registeredAccount(accountAddress);
+        return (_firstLiveSnapshotId(stored), stored.latestSnapshotId);
+    }
+
+    function isHistoricalBalance(address accountAddress, uint64 snapshotId, Ciphertext calldata ciphertext)
+        external
+        view
+        returns (bool)
+    {
+        return _isHistoricalBalance(accountAddress, snapshotId, ciphertext);
     }
 
     function _checkContextAndKeys(
@@ -350,7 +365,7 @@ contract PERC20OperationAdapter {
         if (!accepted) revert InvalidProof();
     }
 
-    function _consumeNonce(address caller, uint64 nonce) private {
+    function _consumeNonce(address caller, uint64 nonce) internal {
         if (nonce == type(uint64).max) revert NonceExhausted();
         nonces[caller] = nonce + 1;
     }
@@ -368,37 +383,58 @@ contract PERC20OperationAdapter {
         created.publicKey = publicKey;
         created.balance = initialBalance;
         created.historyVersion = 1;
-        balanceHistory[accountAddress][1][_ciphertextHash(initialBalance)] = true;
+        balanceHistory[accountAddress][0] = _ciphertextHash(initialBalance);
         emit AccountRegistered(accountAddress, publicKey.x, publicKey.y);
     }
 
-    function _registeredAccount(address accountAddress) private view returns (Account storage stored) {
+    function _registeredAccount(address accountAddress) internal view returns (Account storage stored) {
         stored = accounts[accountAddress];
         if (!stored.registered) revert AccountNotRegistered(accountAddress);
     }
 
-    function _resetHistory(address accountAddress, Ciphertext memory currentBalance) private {
+    function _resetHistory(address accountAddress, Ciphertext memory currentBalance) internal {
         Account storage stored = accounts[accountAddress];
-        uint64 nextVersion = stored.historyVersion + 1;
-        stored.historyVersion = nextVersion;
-        balanceHistory[accountAddress][nextVersion][_ciphertextHash(currentBalance)] = true;
+        stored.historyVersion += 1;
+        _insertHistory(accountAddress, currentBalance);
+        stored.firstSnapshotId = stored.latestSnapshotId;
     }
 
-    function _insertHistory(address accountAddress, Ciphertext memory currentBalance) private {
+    function _insertHistory(address accountAddress, Ciphertext memory currentBalance) internal {
         Account storage stored = accounts[accountAddress];
-        balanceHistory[accountAddress][stored.historyVersion][_ciphertextHash(currentBalance)] = true;
+        uint64 id = stored.latestSnapshotId + 1;
+        stored.latestSnapshotId = id;
+        balanceHistory[accountAddress][_slot(id)] = _ciphertextHash(currentBalance);
     }
 
-    function _isHistoricalBalance(address accountAddress, Ciphertext memory ciphertext) private view returns (bool) {
-        Account storage stored = accounts[accountAddress];
-        return balanceHistory[accountAddress][stored.historyVersion][_ciphertextHash(ciphertext)];
+    function _firstLiveSnapshotId(Account storage stored) private view returns (uint64 first) {
+        first = stored.firstSnapshotId;
+        uint64 capacity = historyCapacity;
+        uint64 latest = stored.latestSnapshotId;
+        if (capacity != 0 && latest - first >= capacity) first = latest - capacity + 1;
     }
 
-    function _point(bytes32[] calldata publicInputs, uint256 offset) private pure returns (Grumpkin.Point memory) {
+    function _slot(uint64 id) private view returns (uint64) {
+        uint64 capacity = historyCapacity;
+        return capacity == 0 ? id : id % capacity;
+    }
+
+    function _isHistoricalBalance(address accountAddress, uint256 snapshotId, Ciphertext memory ciphertext)
+        internal
+        view
+        returns (bool)
+    {
+        Account storage stored = accounts[accountAddress];
+        if (!stored.registered || snapshotId > stored.latestSnapshotId || snapshotId < _firstLiveSnapshotId(stored)) {
+            return false;
+        }
+        return balanceHistory[accountAddress][_slot(uint64(snapshotId))] == _ciphertextHash(ciphertext);
+    }
+
+    function _point(bytes32[] calldata publicInputs, uint256 offset) internal pure returns (Grumpkin.Point memory) {
         return Grumpkin.Point({x: uint256(publicInputs[offset]), y: uint256(publicInputs[offset + 1])});
     }
 
-    function _ciphertext(bytes32[] calldata publicInputs, uint256 offset) private pure returns (Ciphertext memory) {
+    function _ciphertext(bytes32[] calldata publicInputs, uint256 offset) internal pure returns (Ciphertext memory) {
         return Ciphertext({r: _point(publicInputs, offset), s: _point(publicInputs, offset + 2)});
     }
 
@@ -411,12 +447,12 @@ contract PERC20OperationAdapter {
         return ciphertext.r.isOnCurve() && ciphertext.s.isOnCurve();
     }
 
-    function _addCiphertext(Ciphertext memory left, Ciphertext memory right) private view returns (Ciphertext memory) {
+    function _addCiphertext(Ciphertext memory left, Ciphertext memory right) internal view returns (Ciphertext memory) {
         return Ciphertext({r: left.r.add(right.r), s: left.s.add(right.s)});
     }
 
     function _subtractCiphertext(Ciphertext memory left, Ciphertext memory right)
-        private
+        internal
         view
         returns (Ciphertext memory)
     {

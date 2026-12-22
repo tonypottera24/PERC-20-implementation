@@ -1,0 +1,4 @@
+operation,calldata_bytes,zero_bytes,nonzero_bytes,intrinsic_gas,transaction_gas,execution_gas
+transfer,8900,758,8142,154304,1052305,898001
+approve,8900,755,8145,154340,1113172,958832
+transfer_from,8900,745,8155,154460,1000571,846111

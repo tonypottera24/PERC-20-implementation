@@ -46,9 +46,10 @@ for Groth16 or the BN254 precompiles.
 - `noir/tricipher`: combined cross-key equality, encrypted bound, comparison,
   and operation-context circuit.
 - `solidity/src/PERC20OperationAdapter.sol`: context/nonce enforcement,
-  encrypted balance and allowance transitions, and versioned anti-lock state.
+  encrypted balance and allowance transitions, and bounded snapshot history.
 - `solidity/fixtures`: valid transfer, approve, and transferFrom proofs.
 - `solidity/test`: valid-proof and tamper-rejection tests for the generated verifier.
+- `lean`: Lean model and proofs of retention, accounting, and list–ring agreement.
 - `benchmarks`: checked-in raw samples and measurement notes.
 - `scripts/bootstrap_noir.sh`: installs pinned tools under `.tools`.
 - `scripts/bootstrap_foundry.sh`: installs and checksum-verifies pinned Foundry tools.
@@ -61,8 +62,10 @@ for Groth16 or the BN254 precompiles.
 - `scripts/test_tricipher_verifier.sh`: runs combined-proof Solidity integration tests.
 - `scripts/benchmark_tricipher.sh`: measures the combined proof locally or on the benchmark host.
 - `scripts/generate_operation_fixtures.sh`: generates all three operation proof fixtures.
-- `scripts/test_operations.sh`: runs the 11 real-proof/state/rejection operation tests.
+- `scripts/test_operations.sh`: tests the operation layer with generated UltraHonk proofs.
 - `scripts/benchmark_operations.sh`: sends real operation transactions to local Anvil and records gas.
+- `scripts/benchmark_window.sh`: repeats a 32-credit trace across five history capacities and records gas, storage, and proof survival.
+- `scripts/benchmark_inbox.py`: compares the bounded history with a holder-merged inbox using the shared verifier and matched credit schedules.
 
 ## Quick start
 
@@ -78,6 +81,9 @@ PERC20_BENCHMARK_RUNS=30 ./scripts/benchmark_tricipher.sh
 ./scripts/generate_operation_fixtures.sh
 ./scripts/test_operations.sh
 ./scripts/benchmark_operations.sh
+bash scripts/benchmark_window.sh
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_inbox.py solidity/out/inbox-benchmark
+(cd lean && lake build)
 ```
 
 The pinned versions are documented in `TOOLCHAIN.md`.
@@ -86,10 +92,42 @@ The pinned versions are documented in `TOOLCHAIN.md`.
 
 The operation adapter now compares every context field, atomically consumes a
 per-caller nonce, performs encrypted balance/allowance transitions, and keeps
-a versioned active balance-history set. It follows the paper's two-party
+a fixed-capacity circular balance history or an unbounded comparison history. It follows the paper's two-party
 `transferFrom` semantics, where the allowance receiver is also the recipient.
 
 This remains a reference operation layer rather than a complete token:
-deployment/supply proofs, registration DLP proofs, third-party `to` support,
-and a capacity/pruning policy for historical storage remain outside this implementation.
+the open deployment tasks include supply proofs, registration DLP proofs,
+and third-party `to` support.
 See `solidity/README.md` for the exact boundary.
+
+## Private recipient experiment
+
+Run the real-proof fixture and EVM checks from the implementation root.
+
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_private_recipient.py
+
+The Solidity README describes the candidate set, public metadata, privacy
+assumptions, and the effect of cover updates on snapshot expiry.
+
+## Relayed transfers with two hidden roles
+
+The prototype uses a separate ledger with 4, 8 or 16 fixed public keys. A public relayer
+submits a transfer. The circuit selects the payer and recipient privately.
+Each member receives an encrypted balance change and an encrypted change
+to its outgoing counter. An accepted tag commits the live post-state in
+one new mapping slot. The ledger can authenticate older snapshots after
+arbitrary other-payer activity. This costs unbounded storage over time.
+
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_private_transfer.py --all
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_private_transfer.py --all --reuse solidity/out/pool.csv
+    (cd lean && lake build)
+
+The first command specializes a temporary copy of the circuit for each
+size, builds its verifier, verifies 19 proofs and runs integration tests.
+Omit --all from both commands for the four-member experiment alone.
+The second reuses those proofs on an isolated Anvil node. Omit --reuse to
+regenerate them. See [settlement and assumptions](solidity/README.md),
+[the formal model](lean/README.md) and [the receipt schedules](benchmarks/private-transfer/README.md).
+This is a transfer-only research prototype with public test keys and
+deterministic fixtures. It provides no wallet, anonymous network transport,
+fee mechanism, general token bridge or production security assurance.

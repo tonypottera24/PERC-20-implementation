@@ -36,7 +36,7 @@ contract PERC20OperationAdapterTest {
         Grumpkin.Point memory zeroPoint;
         PERC20OperationAdapter.Ciphertext memory zeroCiphertext;
         PERC20OperationAdapter template =
-            new PERC20OperationAdapter(address(generatedVerifier), address(0), zeroPoint, zeroCiphertext);
+            new PERC20OperationAdapter(address(generatedVerifier), address(0), zeroPoint, zeroCiphertext, 4);
         VM.etch(FIXED_ADAPTER, address(template).code);
         adapter = PERC20OperationAdapter(FIXED_ADAPTER);
 
@@ -60,9 +60,9 @@ contract PERC20OperationAdapterTest {
 
         require(adapter.nonces(SENDER) == 1, "sender nonce was not consumed");
         require(senderVersion == 2, "sender history was not reset");
-        require(!adapter.isHistoricalBalance(SENDER, oldBound), "spent history remained active");
-        require(adapter.isHistoricalBalance(SENDER, senderBalance), "post-balance missing");
-        require(adapter.isHistoricalBalance(RECEIVER, receiverBalance), "receive history missing");
+        require(!adapter.isHistoricalBalance(SENDER, 0, oldBound), "spent history remained active");
+        require(adapter.isHistoricalBalance(SENDER, 1, senderBalance), "post-balance missing");
+        require(adapter.isHistoricalBalance(RECEIVER, 1, receiverBalance), "receive history missing");
         _assertCiphertextEqual(receiverBalance, receiverAmount, "receiver balance mismatch");
     }
 
@@ -85,8 +85,8 @@ contract PERC20OperationAdapterTest {
 
         require(adapter.nonces(SENDER) == 1, "owner nonce was not consumed");
         require(ownerVersion == 2, "approve did not reset owner history");
-        require(!adapter.isHistoricalBalance(SENDER, oldBound), "old owner bound remained active");
-        require(adapter.isHistoricalBalance(SENDER, ownerBalance), "new owner bound missing");
+        require(!adapter.isHistoricalBalance(SENDER, 0, oldBound), "old owner bound remained active");
+        require(adapter.isHistoricalBalance(SENDER, 1, ownerBalance), "new owner bound missing");
         _assertCiphertextEqual(storedOwnerView, ownerAmount, "owner allowance mismatch");
         _assertCiphertextEqual(storedReceiverView, receiverAmount, "receiver allowance mismatch");
     }
@@ -113,7 +113,7 @@ contract PERC20OperationAdapterTest {
         _assertIdentity(ownerView, "owner allowance did not reach zero");
         _assertIdentity(receiverView, "receiver allowance did not reach zero");
         _assertCiphertextEqual(receiverBalance, receiverAmount, "withdrawal was not received");
-        require(adapter.isHistoricalBalance(RECEIVER, receiverBalance), "withdrawal history missing");
+        require(adapter.isHistoricalBalance(RECEIVER, 1, receiverBalance), "withdrawal history missing");
     }
 
     function testRejectsReplayByNonce() public {
@@ -189,7 +189,7 @@ contract PERC20OperationAdapterTest {
     function testApproveOverwriteRestoresPreviousOwnerView() public {
         AcceptAllVerifier mockVerifier = new AcceptAllVerifier();
         PERC20OperationAdapter mockAdapter =
-            new PERC20OperationAdapter(address(mockVerifier), SENDER, _key1(), _boundCiphertext());
+            new PERC20OperationAdapter(address(mockVerifier), SENDER, _key1(), _boundCiphertext(), 4);
         VM.prank(RECEIVER);
         mockAdapter.register(_key2());
 
@@ -201,6 +201,7 @@ contract PERC20OperationAdapterTest {
         (,, PERC20OperationAdapter.Ciphertext memory balanceAfterFirst,) = mockAdapter.account(SENDER);
         publicInputs[5] = bytes32(uint256(1));
         _writeCiphertext(publicInputs, 18, balanceAfterFirst);
+        publicInputs[22] = bytes32(uint256(1));
         VM.prank(SENDER);
         require(mockAdapter.approve(RECEIVER, "", publicInputs));
 
@@ -211,6 +212,55 @@ contract PERC20OperationAdapterTest {
         );
     }
 
+    function testRealProofSurvivesThreeInterveningCredits() public {
+        _applyCredit("01");
+        (bytes memory proof, bytes32[] memory inputs) = _fixture("window/spend_01");
+        _applyCredit("02");
+        _applyCredit("03");
+        _applyCredit("04");
+
+        (uint64 first, uint64 latest) = adapter.snapshotRange(RECEIVER);
+        require(first == 1 && latest == 4, "incorrect three-credit boundary");
+        VM.prank(RECEIVER);
+        require(adapter.transfer(SENDER, proof, inputs));
+        (first, latest) = adapter.snapshotRange(RECEIVER);
+        require(first == 5 && latest == 5, "debit did not reset the window");
+    }
+
+    function testExpiredRealProofCannotBeRelabeledToIdenticalCiphertext() public {
+        _applyCredit("01");
+        (bytes memory proof, bytes32[] memory inputs) = _fixture("window/spend_01");
+        _applyCredit("02");
+        _applyCredit("03");
+        _applyCredit("04");
+        _applyCredit("05");
+
+        (uint64 first, uint64 latest) = adapter.snapshotRange(RECEIVER);
+        require(first == 2 && latest == 5, "incorrect four-credit boundary");
+        require(adapter.nonces(RECEIVER) == 0, "credits consumed receiver nonce");
+        PERC20OperationAdapter.Ciphertext memory bound = _ciphertext(inputs, 18);
+        require(!adapter.isHistoricalBalance(RECEIVER, 1, bound), "evicted ID still live");
+        require(adapter.isHistoricalBalance(RECEIVER, 5, bound), "ciphertexts should match");
+        VM.prank(RECEIVER);
+        VM.expectRevert(PERC20OperationAdapter.BoundNotAdmissible.selector);
+        adapter.transfer(SENDER, proof, inputs);
+
+        inputs[22] = bytes32(uint256(5));
+        VM.prank(RECEIVER);
+        VM.expectRevert(PERC20OperationAdapter.InvalidProof.selector);
+        adapter.transfer(SENDER, proof, inputs);
+
+        (bytes memory freshProof, bytes32[] memory freshInputs) = _fixture("window/spend_05");
+        VM.prank(RECEIVER);
+        require(adapter.transfer(SENDER, freshProof, freshInputs));
+    }
+
+    function _applyCredit(string memory index) private {
+        (bytes memory proof, bytes32[] memory inputs) = _fixture(string.concat("window/credit_", index));
+        VM.prank(SENDER);
+        require(adapter.transfer(RECEIVER, proof, inputs));
+    }
+
     function _fixture(string memory operation)
         private
         view
@@ -219,9 +269,9 @@ contract PERC20OperationAdapterTest {
         string memory root = string.concat("solidity/fixtures/", operation, "/");
         proof = VM.readFileBinary(string.concat(root, "proof"));
         bytes memory encodedInputs = VM.readFileBinary(string.concat(root, "public_inputs"));
-        require(encodedInputs.length == 22 * 32, "unexpected public-input fixture length");
+        require(encodedInputs.length == 23 * 32, "unexpected public-input fixture length");
 
-        publicInputs = new bytes32[](22);
+        publicInputs = new bytes32[](23);
         for (uint256 i = 0; i < publicInputs.length; ++i) {
             bytes32 value;
             assembly {

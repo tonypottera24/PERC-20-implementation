@@ -62,9 +62,9 @@ contract TriCipherVerifierTest {
 
     function _loadPublicInputs() private view returns (bytes32[] memory publicInputs) {
         bytes memory encoded = VM.readFileBinary(PUBLIC_INPUTS_PATH);
-        require(encoded.length == 22 * 32, "unexpected public-input length");
+        require(encoded.length == 23 * 32, "unexpected public-input length");
 
-        publicInputs = new bytes32[](22);
+        publicInputs = new bytes32[](23);
         for (uint256 i = 0; i < publicInputs.length; ++i) {
             bytes32 value;
             assembly {

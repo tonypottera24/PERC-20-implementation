@@ -1,0 +1,6 @@
+[package]
+name = "perc20_private_transfer"
+type = "bin"
+authors = [""]
+
+[dependencies]

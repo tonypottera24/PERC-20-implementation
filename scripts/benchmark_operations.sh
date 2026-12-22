@@ -8,13 +8,13 @@ forge="$tool_root/foundry/forge"
 cast="$tool_root/foundry/cast"
 anvil="$tool_root/foundry/anvil"
 fixture_root="$implementation_dir/solidity/fixtures"
-output_dir="$implementation_dir/solidity/out/operation-benchmark"
+output_dir="${PERC20_BENCHMARK_OUTPUT:-$implementation_dir/solidity/out/operation-benchmark}"
 anvil_port=${PERC20_ANVIL_PORT:-18549}
 
 if [[ ! -x "$forge" ]] || [[ ! -x "$cast" ]] || [[ ! -x "$anvil" ]]; then
   "$script_dir/bootstrap_foundry.sh"
 fi
-if [[ ! -f "$fixture_root/transfer/proof" ]]; then
+if [[ "${PERC20_USE_PREGENERATED_FIXTURES:-0}" != 1 ]]; then
   "$script_dir/generate_operation_fixtures.sh"
 fi
 
@@ -52,7 +52,7 @@ bound_r_y='0x2be1ab9ccce96a8deeb82e85a35cc26804269db7ea57bc0e0afa3b835dfcff73'
 bound_s_x='0x13bc065d9a3ea6c5a58df8b3f5558710a5dac0697dfd0902e67aa7647c8a3c79'
 bound_s_y='0x1c119b74349ee25a95c15dd157fa2636fb3c7d81ab73dd0a964dd3d9f639d7a7'
 
-FOUNDRY_DISABLE_NIGHTLY_WARNING=1 "$forge" build --root "$implementation_dir"
+FOUNDRY_DISABLE_NIGHTLY_WARNING=1 "$forge" build --root "$implementation_dir" --skip test
 verifier_deploy=$(FOUNDRY_DISABLE_NIGHTLY_WARNING=1 "$forge" create \
   noir/tricipher/target/evm/TriCipherVerifier.sol:HonkVerifier \
   --root "$implementation_dir" \
@@ -77,7 +77,8 @@ adapter_deploy=$(FOUNDRY_DISABLE_NIGHTLY_WARNING=1 "$forge" create \
     "$verifier_address" \
     '0x0000000000000000000000000000000000000000' \
     '(0,0)' \
-    '((0,0),(0,0))')
+    '((0,0),(0,0))' \
+    "${PERC20_HISTORY_CAPACITY:-4}")
 template_address=$(printf '%s\n' "$adapter_deploy" | sed -n 's/.*"deployedTo": "\([^"]*\)".*/\1/p')
 [[ -n "$template_address" ]]
 
@@ -154,6 +155,47 @@ measure_operation() {
     "$intrinsic_gas" "$gas_used" "$execution_gas" | tee -a "$results"
 }
 
+if [[ "${PERC20_WINDOW_SEQUENCE:-0}" == 1 ]]; then
+  selector=$("$cast" sig 'BoundNotAdmissible()')
+  held_proof=$(xxd -p -c 100000 "$fixture_root/window/spend_01/proof")
+  held_inputs=$(xxd -p -c 32 "$fixture_root/window/spend_01/public_inputs" \
+    | sed 's/^/0x/' | paste -sd, - | awk '{print "[" $0 "]"}')
+  survival="$output_dir/window_survival.csv"
+  printf 'intervening_credits,accepted
+' > "$survival"
+  for step in {1..32}; do
+    printf -v fixture 'window/credit_%02d' "$step"
+    measure_operation "$fixture" 'transfer(address,bytes,bytes32[])' "$receiver" "$sender"
+    if result=$("$cast" call "$fixed_adapter" 'transfer(address,bytes,bytes32[])(bool)' \
+      "$sender" "0x$held_proof" "$held_inputs" --from "$receiver" --rpc-url "$rpc_url" 2>&1); then
+      [[ "$result" == true ]]
+      accepted=1
+    elif [[ "$result" == *"$selector"* || "$result" == *BoundNotAdmissible* ]]; then
+      accepted=0
+    else
+      printf '%s
+' "$result" >&2
+      exit 1
+    fi
+    printf '%s,%s
+' "$((step - 1))" "$accepted" >> "$survival"
+  done
+  history_mapping=$("$forge" inspect PERC20OperationAdapter storageLayout --json --root "$implementation_dir" \
+    | python3 -c 'import json,sys; print(next(e["slot"] for e in json.load(sys.stdin)["storage"] if e["label"] == "balanceHistory"))')
+  storage="$output_dir/history_storage.csv"
+  printf 'account,index,commitment\n' > "$storage"
+  for account in "$sender" "$receiver"; do
+    outer_slot=$("$cast" index address "$account" "$history_mapping")
+    for index in {0..32}; do
+      slot=$("$cast" index uint64 "$index" "$outer_slot")
+      commitment=$("$cast" storage "$fixed_adapter" "$slot" --rpc-url "$rpc_url")
+      printf '%s,%s,%s\n' "$account" "$index" "$commitment" >> "$storage"
+    done
+  done
+  measure_operation window/spend_32 'transfer(address,bytes,bytes32[])' "$sender" "$receiver"
+  exit
+fi
+
 baseline_snapshot=$("$cast" rpc evm_snapshot --rpc-url "$rpc_url" | tr -d '"')
 measure_operation transfer 'transfer(address,bytes,bytes32[])' "$receiver" "$sender"
 "$cast" rpc evm_revert "$baseline_snapshot" --rpc-url "$rpc_url" >/dev/null
@@ -165,6 +207,7 @@ summary="$output_dir/summary.txt"
 {
   printf 'chain_id=31337\n'
   printf 'evm_revision=cancun\n'
+  printf 'history_capacity=%s\n' "${PERC20_HISTORY_CAPACITY:-4}"
   printf 'adapter_runtime_bytecode_bytes=%s\n' "$runtime_bytecode_bytes"
   tail -n +2 "$results"
 } | tee "$summary"

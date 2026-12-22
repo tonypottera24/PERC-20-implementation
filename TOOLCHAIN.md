@@ -12,6 +12,7 @@ Noir compatibility map.
 | Foundry | `1.7.1` (`4072e48705af9d93e3c0f6e29e93b5e9a40caed8`) |
 | Solidity | `0.8.27` |
 | Local EVM revision | Cancun |
+| Lean | `4.36.0`, pinned by `lean/lean-toolchain` |
 
 The bootstrap scripts install these tools under `.tools`,
 verify the Foundry release checksum, and do not modify the user's shell

@@ -4,3 +4,6 @@
 solidity/cache/
 solidity/out/
 
+solidity/fixtures/window/
+solidity/fixtures/private_recipient/
+solidity/fixtures/private_transfer/

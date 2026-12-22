@@ -1,0 +1,63 @@
+# PERC-20 formal model
+
+Run `lake build` here using the toolchain selected by `lean-toolchain`.
+The project uses Lean's bundled libraries.
+
+| Module | Properties |
+|---|---|
+| `State.lean` | Account state, optional lookup by ID, credit, and authenticated transfer |
+| `AntiLock.lean` | The newest admissible statement survives fewer than `capacity` credits and expires at or beyond that boundary |
+| `Safety.lean` | Nonce advancement and replay rejection, and the historical-balance invariant that implies the explicit current-balance guard |
+| `Accounting.lean` | Conservation across local transfers, approval replacement, and allowance withdrawal |
+| `Ring.lean` | Modulo-slot uniqueness for live IDs and reset rejection, plus the subtraction-first lower bound |
+| `Correspondence.lean` | Agreement between the account list and ring for every query after initialization, credits, and successful transfer resets |
+
+The verified scope is a positive-capacity account model over natural numbers
+and a mathematical slot map. The proof assumes authenticated statement data.
+It abstracts over ciphertexts, finite counters, the proof verifier, Solidity
+storage encoding, and EVM execution. The Solidity integration suite exercises
+the interface and real proofs at concrete points. The unbounded on-chain
+measurement control is separate from the positive-capacity refinement.
+
+For a dependency check on a theorem, put its full name after `#print axioms`
+in a Lean file with `import Perc20` and run it with `lake env lean`.
+
+## Hidden roles
+
+`PrivateRecipient.lean` checks candidate metadata equality for the
+public-payer extension and shows that cover updates alone can exhaust a
+bounded history.
+
+`PrivateTransfer.lean` uses a transfer model for any finite group with
+ideal tags (payer, outgoing version). It assumes authentic snapshots and
+a deterministic collision-free representation of tag equality. It does
+not model the ability to derive the payer from a tag. In particular:
+
+- `funded` derives current solvency from the historical check.
+- `reachable_safe` proves the invariant and total supply at all reachable states.
+- `survives_others` covers every finite trace paid by others.
+- `different_payers_commute` proves both orders of two initially eligible
+  different-payer payments work and yield identical live balances and
+  versions. Intermediate checkpoint sets can differ.
+- `excludes_competing_spend` rules out any later use of the same version.
+- `distinct_accepted_tags` proves successful traces have no duplicate tags.
+- `next_payment` lets either endpoint spend an affordable positive amount
+  from the successor snapshot.
+- `balance_fits` bounds every reachable balance by the 64-bit range when
+  the initial aggregate supply fits that range.
+
+`PrivateRefinement.lean` adds the range checks for the historical balance
+and outgoing version. Its specification checks the current counter and
+funds directly. Both sides assume authenticated inputs. For any finite
+request list from a valid state, `trace_refines` gives identical accept
+and reject decisions, final balances, counters and snapshot sets.
+`decisions_simulated` and `equal_decisions` show that a precheck bit and
+a consistently assigned injective label per payer-version pair suffice
+to reproduce the decisions. Failed prechecks never consume a label.
+For histories from genesis where all reference checks pass,
+`prepared_decisions` derives equal decisions from equal sequences of
+renamed tags alone, including repeated submissions.
+
+The model abstracts proof verification, tag generation and encryption.
+Computational anonymity, network behavior, EVM bytecode and a complete
+UC realization remain outside the Lean development.
