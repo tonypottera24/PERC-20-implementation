@@ -129,7 +129,7 @@ The second reuses those proofs on an isolated Anvil node. Omit --reuse to
 regenerate them. See [settlement and assumptions](solidity/README.md),
 [the formal model](lean/README.md) and [the receipt schedules](benchmarks/private-transfer/README.md).
 This is a transfer-only research prototype with public test keys and
-deterministic fixtures. It provides no wallet, anonymous network transport,
+deterministic fixtures. It provides no production wallet, anonymous network transport,
 fee mechanism, general token bridge or production security assurance.
 
 ## Overlapping sets in one registry
@@ -175,3 +175,18 @@ the recipient and unequal payment activity. All accounts are synthetic.
 
     PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_set_privacy.py
     PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_set_privacy.py solidity/out/sets
+
+## Keeping the same list while a payment is pending
+
+The [local wallet outbox](scripts/private_wallet.py) records a packet before
+it goes to a relay. It refuses a different list for the same outgoing
+version. A pending user can stop retries or explicitly compete on the same
+list. A separate verifier accepts a cancellation that advances the version
+without moving funds. Any earlier packet may win until settlement.
+
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/test_private_wallet.py
+    PYTHONDONTWRITEBYTECODE=1 python3 scripts/benchmark_wallet.py solidity/out/sets/wallet.csv
+
+The [reproduction notes](benchmarks/set-privacy/README.md) document the
+six delivery orders, trust assumptions, recipient restrictions and exact
+scope of the single-guess calculation. This experiment uses a new registry.

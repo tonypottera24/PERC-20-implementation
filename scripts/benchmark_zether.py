@@ -29,12 +29,14 @@ def setup_js(work):
     run("npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", cwd=work)
 
 
-def setup_noir(work, n, inputs=None):
+def setup_noir(work, n, inputs=None, *, cancellation=False):
     project = work / f"pool{n}"
     project.mkdir()
     shutil.copy(PROJECT / "Nargo.toml", project)
     shutil.copytree(PROJECT / "src", project / "src")
     (project / "src/size.nr").write_text(f"pub(crate) global N: u32 = {n};\n")
+    if cancellation:
+        shutil.copy(PROJECT / "cancellation.nr", project / "src/mode.nr")
     if inputs is None:
         inputs = {name: trace(n)[name] for name in ["first", "other_payer"]}
     for name, args in inputs.items():

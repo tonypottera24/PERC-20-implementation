@@ -27,7 +27,8 @@ from benchmark_overlap import (
 from benchmark_private_transfer import local_node
 from benchmark_zether import setup_noir, timed_raw_proof
 from overlap_fixtures import ZERO, SIZES, apply, folder, genesis, keys, sample, subset, word
-from test_private_transfer import FORGE, ROOT, run
+from private_wallet import ListChange, Outbox, decode
+from test_private_transfer import CHAIN, FORGE, POOL, ROOT, run
 
 # Equal balances remove affordability as a distinguishing input in this experiment.
 M, N, A, C = 4, 8, 1, 3
@@ -99,6 +100,22 @@ def report_models():
                 )
 
 
+def pinned_model():
+    """Uniform target independent of the first payment. The original payee is allowed."""
+    for n in (8, 16, 32, 64, 128, 256):
+        for m in SIZES:
+            if m <= n:
+                yield dict(
+                    registry=n,
+                    width=m,
+                    payer_guess=1 / m,
+                    eligible_targets=m - 1,
+                    target_fraction=(m - 1) / (n - 1),
+                    other_target_fraction=(m - 2) / (n - 2),
+                    wait_fraction=(n - m) / (n - 1),
+                )
+
+
 def inputs():
     start = genesis(N)
     start[0][:] = [100] * N
@@ -165,6 +182,19 @@ def experiment(node, project, variants, states):
         if int(check, 16) != 1:
             raise ValueError(f"Invalid alternative {name} in isolation")
         packets[name] = data
+    # Screen each locally prepared alternative before disclosing any of them.
+    # The unfiltered control below submits every variant independently.
+    tag0 = decode(original)[2]
+    wallet = Outbox(project / "screen.sqlite", CHAIN, POOL, A, lambda _: tag0)
+    wallet.create(0)
+    wallet.release(0, original)
+    screened = {}
+    for name, data in packets.items():
+        try:
+            wallet.release(0, data, compete=True)
+            screened[name] = 1
+        except ListChange:
+            screened[name] = 0
     base, tag = disclosed(node, relay, original, True)
     if base != ORIGINAL or read(node, "tree(uint256)", word(1)) != tree(post)[1]:
         raise ValueError("Unexpected initial payment")
@@ -184,6 +214,7 @@ def experiment(node, project, variants, states):
                     same_tag=1,
                     settled=0,
                     common=len(set(ids) & set(base)),
+                    eligible=screened.get(name, 1),
                 )
             )
     ids = (0, 1, 5, 6)
@@ -208,6 +239,14 @@ def experiment(node, project, variants, states):
 def verify(rows):
     # The transaction and next-version controls are not draws in either histogram.
     base = [r for r in rows if r["packet"].startswith("case")]
+    allowed = [r for r in base if r["eligible"]]
+    if (
+        len(allowed) != 3
+        or any(r["common"] != M for r in allowed)
+        or {r["recipient"] for r in allowed} != set(ORIGINAL) - {A}
+    ):
+        raise ValueError("Wallet did not restrict alternatives to the original list")
+    print(f"Pinned list admitted {len(allowed)}/{len(base)} alternatives")
     for fixed in (1, 2):
         sample_rows = [r for r in base if fixed == 1 or r["same_recipient"]]
         count = Counter(r["common"] for r in sample_rows)
@@ -227,6 +266,7 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     write_csv(args.out / "policies.csv", list(report_models()))
+    write_csv(args.out / "pinned.csv", list(pinned_model()))
     if args.model_only:
         return
     if not (folder(M) / "verifier.bin").exists():

@@ -89,3 +89,22 @@ payer when two equal ideal tags have only one shared candidate. This
 leakage fact applies even before settlement. The decode_word identity checks
 the reversible XOR encoding, independently of contract code. The model
 assumes authenticated projections and abstracts from Merkle verification.
+
+## Pending wallet releases
+
+PrivateWallet.lean models one writer domain with a durable outgoing
+version and an optional ordered list. History records emissions as ghost
+state. Pause, restart and private refusals produce no emission. The
+retained and one_list lemmas imply that the intersection of all lists
+sharing a tag equals the initial list. The pending and rotate lemmas
+connect the guard to the spent records of a valid, finalized ledger.
+Availability of the winning receipt and a single durable state are
+external premises.
+
+The positive payment predicate and scheduling proofs are unchanged.
+Eligible factors out the common checks for the separate verifier that
+also permits zero. The cancel theorem proves preservation of all
+balances and advancement of the payer counter. Mixed traces conserve
+supply and a competing use of the tag cannot succeed after either
+kind of settlement. These proofs abstract from SQLite, consensus,
+the byte encoding of proofs and computational privacy.

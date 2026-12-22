@@ -5,7 +5,7 @@ from fractions import Fraction
 from itertools import combinations, product
 from unittest import TestCase, main
 
-from benchmark_set_privacy import N, M, distribution, report_models, skewed_single
+from benchmark_set_privacy import N, M, distribution, pinned_model, report_models, skewed_single
 
 
 def enumerate_views(policy):
@@ -15,6 +15,8 @@ def enumerate_views(policy):
     for payer in range(N):
         selections = [s for s in combinations(range(N), M) if payer in s]
         for first, second in product(selections, repeat=2):
+            if policy == "pin" and first != second:
+                continue
             for r, t in product(first, second):
                 if payer in (r, t) or (policy == "redraw" and r != t):
                     continue
@@ -41,6 +43,17 @@ class TestPrivacy(TestCase):
             )
             self.assertEqual(float(payer), modeled["payer_guess"])
             self.assertEqual(float(recipient), modeled["recipient_guess"])
+
+    def test_pinned(self):
+        dist, payer, recipient = enumerate_views("pin")
+        self.assertEqual(dist, {M: 1})
+        self.assertEqual((payer, recipient), (Fraction(1, M), Fraction(1, M)))
+        for row in pinned_model():
+            n, m = row["registry"], row["width"]
+            payees = set(range(1, m))
+            self.assertEqual(row["target_fraction"], sum(i in payees for i in range(1, n)) / (n - 1))
+            self.assertEqual(row["other_target_fraction"], sum(i in payees for i in range(2, n)) / (n - 2))
+            self.assertAlmostEqual(row["target_fraction"] + row["wait_fraction"], 1)
 
     def test_first_packet(self):
         # The two high-activity accounts each issue nine times as often as

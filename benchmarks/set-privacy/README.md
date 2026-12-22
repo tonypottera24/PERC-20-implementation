@@ -30,6 +30,9 @@ compares two packets in isolation, never a cumulative series of retries.
 In packets.csv, case rows give the alternative list and synthetic
 recipient, whether the recipient matches the original, the equality of
 the two tags, the receipt decision and the number of shared accounts.
+The eligible column records a separate pre-release outbox check. Only
+three alternatives pass the pin. The unfiltered EVM experiment still
+executes all 105 cases. The next-version control has no screening result.
 The recipient is a test label, unavailable to the observer. Repeat uses
 the original bytes. Next is a positive control using the next version
 and a new list. Its tag differs even though the payer is unchanged.
@@ -74,4 +77,70 @@ list with both roles at n=8 and m=4, sums the most likely role counts
 per observed list pair, and checks the analytic probabilities. It also
 checks the skewed model for every width from two to eight. Neither the
 models nor the synthetic calldata estimate field usage or cryptographic
-security. A wallet can retain its original packet until settlement.
+security.
+
+## Pinned list and recipient choice
+
+In pinned.csv a payment on a fixed list of m accounts leaves each role
+uniform at 1/m for a fixed number of emissions under the symmetric model.
+The list stays the same even for a freshly proved replacement. An independent
+target uniform among the n-1 nonpayers belongs to that list with probability
+(m-1)/(n-1). A target required to differ from the original recipient has
+probability (m-2)/(n-2). This measures who can be selected locally.
+Execution still depends on funds, ordering, inclusion and finality.
+For n=256, m=4 the two fractions are 3/255 and 2/254. A cancellation has
+no economic recipient. Public timing, list choice across versions, unequal
+priors or a known reason for competing may reveal more.
+
+## Durable outbox and optional cancellation
+
+    python3 scripts/test_private_wallet.py
+    python3 scripts/benchmark_wallet.py solidity/out/sets/wallet.csv
+
+Use a private local SQLite file for each chain, registry and payer. The
+wallet is a research component for synthetic calls. It assumes all writers
+coordinate through that file, a trusted local prover and a trusted view of
+finality. It does not protect against rollback, state loss, forked copies,
+an independent signer or a prover that sends drafts outside the outbox.
+Never reinitialize a missing file at a potentially disclosed version.
+The database contains linkable metadata, retrievable calldata and handles.
+Keep it private. The signing secret is supplied to the prover separately.
+
+1. Provision once with create at a known unused version. Supply tag_for as
+   a trusted local callback for that payer and domain. Prepare any number
+   of private drafts. Discarding an undisclosed draft needs no transaction.
+2. Call release before giving a packet to the relay. The outbox checks
+   canonical calldata, domain, payer membership and the expected tag. It
+   records the call, including its ordered indices, and a local handle in
+   one transaction. The registry verifies proofs. Prefer an opaque local
+   handle per intent. The default handle is the calldata digest.
+3. Use retry for identical bytes. A pause suppresses local retries but
+   leaves existing copies valid. A timer, crash or incoming credit cannot
+   free the version. A new proof requires explicit competition on the same
+   list. Only the latest call is retained for retry. The outbox retains
+   digests of all competitors so that any one can be recognized later.
+4. Call advance with a trusted callback taking the tag and returning None
+   or the finalized checkpoint and successful calldata from this registry.
+   An unknown winner, missing root or callback failure leaves the pin intact.
+   The last_result method returns the confirmed version and winning handle
+   even after restart. Reconcile it before issuing any further payment.
+
+The default verifier requires positive payments. For the separate experiment
+setup_noir copies cancellation.nr to mode.nr in a temporary circuit and
+installs its verifier in a fresh local registry. Zero still requires payer
+authorization, a distinct dummy recipient, an unexhausted counter and a
+fresh tag. It changes no plaintext balance. It consumes the version only
+if it settles first. Cancellation does not undo an accepted payment.
+Withholding all calls can prevent progress indefinitely.
+
+The wallet.csv rows cover every permutation of pay (40 units to account 3),
+change (15 to account 4) and cancel on [1,2,3,4]. In each run a 30-day
+local clock advance, restart and 10-unit credit precede delivery. From
+110 the payer retains 70, 95 or 110. Only the first contender succeeds.
+A valid alternative on [0,1,5,6] is withheld locally. After simulated
+finality a new proof pays 20 on that list with a fresh tag. Each order
+reuses the same three original proofs. For all 30 receipts the harness
+checks the live root and checkpoint against an independent reconstruction
+from plaintext balances, counters and accumulated test coins. Gas may
+vary with proof bytes. The six orders are exhaustive permutations of
+one fixture, so the frequency of winners is not a forecast.

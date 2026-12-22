@@ -8,3 +8,4 @@ import Perc20.PrivateTransfer
 import Perc20.PrivateRefinement
 import Perc20.PrivateSchedule
 import Perc20.PrivateOverlap
+import Perc20.PrivateWallet

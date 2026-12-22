@@ -5,6 +5,7 @@ use std::embedded_curve_ops::{
 use std::hash::blake2s;
 
 mod size;
+mod mode;
 use size::N;
 type Key = [Field; 2];
 type Pair = [Field; 8]; // balance (R,S), then outgoing version (R,S)
@@ -106,7 +107,7 @@ fn main(
     pool.assert_max_bit_size::<160>();
     assert((chain != 0) & (pool != 0), "invalid domain");
     assert((payer < N) & (payee < N) & (payer != payee), "invalid roles");
-    assert((amount > 0) & (amount <= balance), "invalid amount");
+    assert(((amount > 0) | mode::CANCEL) & (amount <= balance), "invalid amount");
     assert(version < 18446744073709551615, "version exhausted");
     let sk = valid_scalar(secret);
     let own_key = fixed_base_scalar_mul(sk);

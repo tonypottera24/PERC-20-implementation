@@ -45,7 +45,7 @@ fn sample_coins(first: Field) -> [[Key; 2]; N] {
     coins
 }
 
-fn attempt(
+pub(crate) fn attempt(
     payer: u32,
     payee: u32,
     key: Field,
@@ -141,10 +141,6 @@ fn rejects_missing_recipient() {
 #[test(should_fail_with = "invalid amount")]
 fn rejects_overdraft() {
     let _ = attempt(0, 1, 7, 100, 0, 101, 41);
-}
-#[test(should_fail_with = "invalid amount")]
-fn rejects_zero_transfer() {
-    let _ = attempt(0, 1, 7, 100, 0, 0, 41);
 }
 #[test(should_fail_with = "zero scalar")]
 fn rejects_zero_coin() {

@@ -61,16 +61,24 @@ theorem initial_valid (b : Member n → Nat) : Valid (initial b) := by
     subst a
     simp [initial]
 
-theorem funded {s : Ledger n} {p : Payment n} (inv : Valid s) (ok : Accepts s p) :
+/-- Common checks for payments and the optional zero-value cancellation. -/
+def Eligible (s : Ledger n) (p : Payment n) : Prop :=
+  s.known p.anchor ∧ p.payer ≠ p.payee ∧ p.amount ≤ p.anchor.funds p.payer ∧
+    ¬s.spent p.payer (p.anchor.version p.payer)
+
+theorem Accepts.eligible {s : Ledger n} {p : Payment n} (ok : Accepts s p) : Eligible s p :=
+  ⟨ok.1, ok.2.1, ok.2.2.2⟩
+
+theorem eligible_funded {s : Ledger n} {p : Payment n} (inv : Valid s) (ok : Eligible s p) :
     p.anchor.version p.payer = s.live.version p.payer ∧ p.amount ≤ s.live.funds p.payer := by
   obtain ⟨past, bound⟩ := inv.ordered p.anchor ok.1 p.payer
-  have fresh := mt (inv.tags p.payer (p.anchor.version p.payer)).mpr ok.2.2.2.2
+  have fresh := mt (inv.tags p.payer (p.anchor.version p.payer)).mpr ok.2.2.2
   have same := Nat.le_antisymm past (Nat.le_of_not_lt fresh)
-  exact ⟨same, Nat.le_trans ok.2.2.2.1 (bound same)⟩
+  exact ⟨same, Nat.le_trans ok.2.2.1 (bound same)⟩
 
-theorem preserve {s : Ledger n} {p : Payment n} (inv : Valid s) (ok : Accepts s p) :
+theorem eligible_preserve {s : Ledger n} {p : Payment n} (inv : Valid s) (ok : Eligible s p) :
     Valid (settle s p) := by
-  have same := (funded inv ok).1
+  have same := (eligible_funded inv ok).1
   constructor
   · exact Or.inr rfl
   · intro i v
@@ -91,6 +99,13 @@ theorem preserve {s : Ledger n} {p : Payment n} (inv : Valid s) (ok : Accepts s 
         have le := monotone sameVersion
         split <;> omega
     · exact ⟨Nat.le_refl _, fun _ => Nat.le_refl _⟩
+
+theorem funded {s : Ledger n} {p : Payment n} (inv : Valid s) (ok : Accepts s p) :
+    p.anchor.version p.payer = s.live.version p.payer ∧ p.amount ≤ s.live.funds p.payer :=
+  eligible_funded inv ok.eligible
+
+theorem preserve {s : Ledger n} {p : Payment n} (inv : Valid s) (ok : Accepts s p) :
+    Valid (settle s p) := eligible_preserve inv ok.eligible
 
 def total (a : Snapshot n) := ((List.finRange n).map a.funds).sum
 

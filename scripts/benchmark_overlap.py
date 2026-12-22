@@ -119,10 +119,10 @@ def bad_genesis(node, data):
     raise RuntimeError("Invalid genesis was accepted")
 
 
-def install(node, widths, rows, preallocate):
+def install(node, widths, rows, preallocate, *, verifier_dir=folder):
     verifiers = []
     for width in widths:
-        data = "0x" + (folder(width) / "verifier.bin").read_bytes().hex()
+        data = "0x" + (verifier_dir(width) / "verifier.bin").read_bytes().hex()
         receipt = send(node, data, DEPLOYER, deploy=True)
         verifiers.append(int(receipt["contractAddress"], 16))
     pool = node.deploy(CONTRACT + ":PERC20Overlap", str(preallocate).lower())
