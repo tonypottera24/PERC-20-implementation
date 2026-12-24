@@ -1,9 +1,9 @@
 # Reproducing the PERC-20 results
 
-Extract the software archive and run the commands below inside the
-artifact directory. The archive includes the source, test fixtures
-and archived measurements. It requires no access to the authors'
-repository. Use the fixture keys only in the local experiments.
+Run the commands from the repository root. If you are using the
+supplementary archive, extract `PERC-20-artifact.zip` and work inside
+`artifact/`. Both layouts use the same relative paths. The included
+keys and witnesses are public test fixtures for local runs only.
 
 ## Read the results without running a prover
 
@@ -16,6 +16,11 @@ before printing the measurements. No network connection is needed.
     python3 scripts/report_deferred.py
     python3 scripts/report_lag.py
     python3 scripts/report_supplement.py
+
+The five reports cover Tables 4, 9, 10 and S1–S4. For Tables 5–8 and 11,
+follow the table-specific guides below. In the [CSV files](benchmarks/),
+`_ms` and `_s` denote milliseconds and seconds, `_bytes` denotes bytes,
+and gas columns report gas units.
 
 Times include different stages of the payment pipeline. For example,
 Table 4 begins with synchronized wallets. Table 10 includes the earlier
@@ -67,7 +72,7 @@ remaining work bound and ledger agreement across schedules. The
 statements concern abstract ledgers under the assumptions of Section 5.
 The cryptographic simulation in Section 4 is a separate argument.
 
-The [implementation guide](README.md) and [tool versions](TOOLCHAIN.md)
+The [experiment guide](docs/experiments.md) and [tool versions](TOOLCHAIN.md)
 describe the Noir, Barretenberg, Solidity, Foundry and wallet dependencies.
 Fresh runs may require network access to install dependencies and obtain the
 pinned Anonymous Zether baseline. Use separate output directories for new

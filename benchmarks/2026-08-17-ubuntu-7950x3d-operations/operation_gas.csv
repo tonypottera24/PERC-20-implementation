@@ -1,4 +1,0 @@
-operation,calldata_bytes,zero_bytes,nonzero_bytes,intrinsic_gas,transaction_gas,execution_gas
-transfer,8868,714,8154,154320,1046717,892397
-approve,8868,716,8152,154296,1110945,956649
-transfer_from,8868,721,8147,154236,995757,841521

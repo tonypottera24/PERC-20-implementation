@@ -7,3 +7,14 @@ solidity/out/
 solidity/fixtures/window/
 solidity/fixtures/private_recipient/
 solidity/fixtures/private_transfer/
+
+# Local development and test output
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+.env
+.env.*
+!.env.example
